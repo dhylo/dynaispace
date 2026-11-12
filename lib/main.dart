@@ -28,7 +28,7 @@ const blue = Color(0xFF1D70B8);
 const _pdfSigSlotW = 225.0;
 const _pdfSigSlotH = 102.0;
 // Fixed name position inside signature slot. Signature moves above it.
-const _sigNameTop = 90.0;
+const _sigNameTop = 84.0;
 const _sigFooterH = 140.0;
 
 const _pdfPageW = 595.28;
@@ -2299,7 +2299,7 @@ Future<Uint8List> buildPdf(
   final sigSlotLeft = _signatureSlotLeft();
   final sigSlotTop = _signatureSlotTop(n);
   final sigLeft = sigSlotLeft + (_pdfSigSlotW - qrSize) / 2;
-  final sigTop = sigSlotTop + 2.0; // QR naik 6 pt, jarak atas/bawah seimbang
+  final sigTop = sigSlotTop - 4.0; // QR naik 6 pt, jarak atas/bawah seimbang
 
   pw.Widget renderQr() {
     return pw.Stack(
@@ -2509,7 +2509,7 @@ Future<Uint8List> buildPdf(
                             style: pw.TextStyle(font: bold, fontSize: 9),
                             textAlign: pw.TextAlign.center,
                           ),
-                          pw.SizedBox(height: 8),
+                          pw.SizedBox(height: 2),
                           pw.SizedBox(
                             width: _pdfSigSlotW,
                             height: _pdfSigSlotH,
