@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:crypto/crypto.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:file_picker/file_picker.dart';
@@ -23,9 +24,6 @@ const blue = Color(0xFF1D70B8);
 
 const _pdfSigSlotW = 225.0;
 const _pdfSigSlotH = 102.0;
-const _pdfSigImageW = 150.0;
-const _pdfSigImageH = 75.0;
-const _sigDefaultScale = 0.75;
 // Fixed name position inside signature slot. Signature moves above it.
 const _sigNameTop = 90.0;
 const _sigFooterH = 140.0;
@@ -67,34 +65,17 @@ double _signatureSlotLeft() {
 }
 
 
-List<double> _signatureImageSize(String? encoded, double scale) {
-  const fallbackRatio = _pdfSigImageW / _pdfSigImageH;
-  var ratio = fallbackRatio;
-  if (encoded != null && encoded.isNotEmpty) {
-    try {
-      final decoded = img.decodeImage(base64Decode(encoded));
-      if (decoded != null && decoded.height > 0) {
-        ratio = decoded.width / decoded.height;
-      }
-    } catch (_) {
-      ratio = fallbackRatio;
-    }
-  }
-  return _signatureImageSizeFromAspect(ratio, scale);
-}
 
-List<double> _signatureImageSizeFromAspect(double ratio, double scale) {
-  const fallbackRatio = _pdfSigImageW / _pdfSigImageH;
-  final safeRatio = ratio > 0 ? ratio : fallbackRatio;
-  final baseW = safeRatio >= fallbackRatio
-      ? _pdfSigImageW
-      : _pdfSigImageH * safeRatio;
-  final baseH = baseW / safeRatio;
-  return [baseW * scale, baseH * scale];
-}
 
 final dates = DateFormat('dd/MM/yyyy');
 final fullDates = DateFormat('EEEE, dd MMMM yyyy', 'id_ID');
+
+// Helper sanitasi teks
+String _clean(String? input) =>
+    (input ?? '').replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim().replaceAll(RegExp(r'\s+'), ' ');
+
+String _cleanMultiline(String? input) =>
+    (input ?? '').replaceAll('\r', '').trim();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -178,7 +159,9 @@ class Unit {
   String id;
   String name;
   String code;
-  Unit({required this.id, required this.name, this.code = ''});
+  Unit({required this.id, required String name, String code = ''})
+    : name = _clean(name),
+      code = _clean(code);
 
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'code': code};
   factory Unit.fromJson(Map<String, dynamic> json) {
@@ -198,10 +181,11 @@ class Staff {
 
   Staff({
     required this.id,
-    required this.name,
-    this.position = '',
+    required String name,
+    String position = '',
     this.signature,
-  });
+  }) : name = _clean(name),
+       position = _clean(position);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -223,7 +207,7 @@ class Finding {
   String text;
   String? picId;
   DateTime? target;
-  Finding({this.text = '', this.picId, this.target});
+  Finding({String text = '', this.picId, this.target}) : text = _clean(text);
 
   Map<String, dynamic> toJson() => {
     'text': text,
@@ -264,7 +248,7 @@ class Inspection {
     required this.date,
     required this.unitId,
     required this.findings,
-    this.notes = '',
+    String notes = '',
     this.picSignerId,
     this.signature,
     this.compositeImage = '',
@@ -276,7 +260,7 @@ class Inspection {
     this.sigPosV2 = false,
     this.sigLayoutVersion = 0,
     this.showSignature = true,
-  });
+  }) : notes = _cleanMultiline(notes);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -684,22 +668,53 @@ class UnitPage extends StatelessWidget {
 Future<void> editUnit(BuildContext context, {Unit? value}) async {
   final name = TextEditingController(text: value?.name ?? '');
   final code = TextEditingController(text: value?.code ?? '');
+
   final result = await showDialog<Unit>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(value == null ? 'Tambah Unit' : 'Edit Unit'),
+    builder: (ctx) => _UnitDialog(name: name, code: code, value: value),
+  );
+
+  if (result != null && context.mounted) {
+    await StoreScope.of(context).saveUnit(result);
+  }
+}
+
+class _UnitDialog extends StatefulWidget {
+  final TextEditingController name;
+  final TextEditingController code;
+  final Unit? value;
+
+  const _UnitDialog({required this.name, required this.code, this.value});
+
+  @override
+  State<_UnitDialog> createState() => _UnitDialogState();
+}
+
+class _UnitDialogState extends State<_UnitDialog> {
+  @override
+  void dispose() {
+    widget.name.dispose();
+    widget.code.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.value == null ? 'Tambah Unit' : 'Edit Unit'),
       content: SizedBox(
         width: 400,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
-              controller: name,
+              controller: widget.name,
+              autofocus: true,
               decoration: const InputDecoration(labelText: 'Nama unit'),
             ),
             const SizedBox(height: 12),
             TextField(
-              controller: code,
+              controller: widget.code,
               decoration: const InputDecoration(labelText: 'Kode unit'),
             ),
           ],
@@ -707,32 +722,27 @@ Future<void> editUnit(BuildContext context, {Unit? value}) async {
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Batal'),
         ),
         FilledButton(
           onPressed: () {
-            if (name.text.trim().isEmpty) return;
+            if (widget.name.text.trim().isEmpty) return;
             Navigator.pop(
-              dialogContext,
+              context,
               Unit(
                 id:
-                    value?.id ??
+                    widget.value?.id ??
                     DateTime.now().microsecondsSinceEpoch.toString(),
-                name: name.text.trim(),
-                code: code.text.trim(),
+                name: widget.name.text.trim(),
+                code: widget.code.text.trim(),
               ),
             );
           },
           child: const Text('Simpan'),
         ),
       ],
-    ),
-  );
-  name.dispose();
-  code.dispose();
-  if (result != null && context.mounted) {
-    await StoreScope.of(context).saveUnit(result);
+    );
   }
 }
 
@@ -827,99 +837,135 @@ class StaffPage extends StatelessWidget {
 Future<void> editStaff(BuildContext context, {Staff? value}) async {
   final name = TextEditingController(text: value?.name ?? '');
   final position = TextEditingController(text: value?.position ?? '');
-  String? signature = value?.signature;
+  final result = await showDialog<Staff>(
+    context: context,
+    builder: (ctx) => _StaffDialog(name: name, position: position, value: value),
+  );
 
-  Future<String?> pickSignature() async {
+  if (result != null && context.mounted) {
+    await StoreScope.of(context).saveStaff(result);
+  }
+}
+
+class _StaffDialog extends StatefulWidget {
+  final TextEditingController name;
+  final TextEditingController position;
+  final Staff? value;
+
+  const _StaffDialog({required this.name, required this.position, this.value});
+
+  @override
+  State<_StaffDialog> createState() => _StaffDialogState();
+}
+
+class _StaffDialogState extends State<_StaffDialog> {
+  String? signature;
+
+  @override
+  void initState() {
+    super.initState();
+    signature = widget.value?.signature;
+  }
+
+  @override
+  void dispose() {
+    widget.name.dispose();
+    widget.position.dispose();
+    super.dispose();
+  }
+
+  Future<void> pickSignature() async {
     final result = await FilePicker.platform.pickFiles(type: FileType.image);
     if (result != null && result.files.single.path != null) {
       final bytes = await XFile(result.files.single.path!).readAsBytes();
       final decoded = img.decodeImage(bytes);
       if (decoded != null) {
         final resized = img.copyResize(decoded, width: 600);
-        return base64Encode(img.encodePng(resized));
+        setState(() {
+          signature = base64Encode(img.encodePng(resized));
+        });
       }
     }
-    return null;
   }
 
-  final result = await showDialog<Staff>(
-    context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: Text(value == null ? 'Tambah Staff / PIC' : 'Edit Staff / PIC'),
-        content: SizedBox(
-          width: 400,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'Nama staff / PIC'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: position,
-                decoration: const InputDecoration(labelText: 'Jabatan'),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Text('Tanda Tangan: '),
-                  const SizedBox(width: 8),
-                  if (signature != null)
-                    Container(
-                      width: 100,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey),
-                      ),
-                      child: Image.memory(base64Decode(signature!), fit: BoxFit.contain),
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.value == null ? 'Tambah Staff / PIC' : 'Edit Staff / PIC'),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: widget.name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Nama staff / PIC'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: widget.position,
+              decoration: const InputDecoration(labelText: 'Jabatan'),
+            ),
+            const SizedBox(height: 12),
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Tanda Tangan:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (signature != null)
+                  Container(
+                    width: 100,
+                    height: 50,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade300),
+                      borderRadius: BorderRadius.circular(4),
                     ),
-                  TextButton(
-                    onPressed: () async {
-                      final sig = await pickSignature();
-                      if (sig != null) {
-                        setState(() => signature = sig);
-                      }
-                    },
-                    child: const Text('Upload'),
+                    child: Image.memory(base64Decode(signature!), fit: BoxFit.contain),
                   ),
-                  if (signature != null)
-                    IconButton(onPressed: () => setState(() => signature = null), icon: const Icon(Icons.delete, color: Colors.red)),
-                ],
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (name.text.trim().isEmpty) return;
-              Navigator.pop(
-                ctx,
-                Staff(
-                  id: value?.id ??
-                      DateTime.now().microsecondsSinceEpoch.toString(),
-                  name: name.text.trim(),
-                  position: position.text.trim(),
-                  signature: signature,
+                OutlinedButton.icon(
+                  onPressed: pickSignature,
+                  icon: const Icon(Icons.upload_file, size: 16),
+                  label: const Text('Upload'),
                 ),
-              );
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+                if (signature != null)
+                  IconButton(
+                    onPressed: () => setState(() => signature = null),
+                    icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
-  name.dispose();
-  position.dispose();
-  if (result != null && context.mounted) {
-    await StoreScope.of(context).saveStaff(result);
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (widget.name.text.trim().isEmpty) return;
+            Navigator.pop(
+              context,
+              Staff(
+                id: widget.value?.id ??
+                    DateTime.now().microsecondsSinceEpoch.toString(),
+                name: widget.name.text.trim(),
+                position: widget.position.text.trim(),
+                signature: signature,
+              ),
+            );
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
   }
 }
 
@@ -2032,14 +2078,37 @@ Future<Uint8List> buildPdf(
 
   final n = data.findings.length;
   final rowH = _pdfRowHeight(n);
-  // TTD otomatis: posisi statis di tengah slot, tanpa drag.
-  final sigSize = _signatureImageSize(signerSignature, _sigDefaultScale);
-  final sigImageW = sigSize[0];
-  final sigImageH = sigSize[1];
+
+  // Payload QR Verifikasi
+  String qrPayload = 'TAMESTI DIGITAL VERIFY v1\n';
+  if (signerStaff != null) {
+    qrPayload += 'Nama: ${signerStaff.name}\n';
+    qrPayload += 'Jabatan: ${signerStaff.position}\n';
+  }
+  qrPayload += 'Unit: $unit\n';
+  qrPayload += 'Tanggal: ${dates.format(data.date)}\n';
+
+  if (signerSignature != null) {
+    try {
+      final sigBytes = base64Decode(signerSignature);
+      final hash = sha256.convert(sigBytes).toString().toUpperCase();
+      // Format hash agar mudah dibaca: ABCD EFGH ...
+      final formattedHash = hash.replaceAllMapped(
+        RegExp(r'.{4}'),
+        (match) => '${match.group(0)} ',
+      ).trim();
+      qrPayload += 'SHA256: $formattedHash';
+    } catch (_) {
+      qrPayload += 'SHA256: INVALID_DATA';
+    }
+  }
+
+  // TTD otomatis: QR di tengah slot
+  const qrSize = 78.0;
   final sigSlotLeft = _signatureSlotLeft();
   final sigSlotTop = _signatureSlotTop(n);
-  final sigLeft = sigSlotLeft + (_pdfSigSlotW - sigImageW) / 2;
-  final sigTop = sigSlotTop + _sigNameTop - sigImageH - 2;
+  final sigLeft = sigSlotLeft + (_pdfSigSlotW - qrSize) / 2;
+  final sigTop = sigSlotTop + 8.0; // Margin dari "Mengetahui,"
 
   document.addPage(
     pw.Page(
@@ -2245,11 +2314,11 @@ Future<Uint8List> buildPdf(
                 left: sigLeft,
                 top: sigTop,
                 child: pw.SizedBox(
-                  width: sigImageW,
-                  height: sigImageH,
-                  child: pw.Image(
-                    pw.MemoryImage(base64Decode(signerSignature)),
-                    fit: pw.BoxFit.contain,
+                  width: qrSize,
+                  height: qrSize,
+                  child: pw.BarcodeWidget(
+                    barcode: pw.Barcode.qrCode(),
+                    data: qrPayload,
                   ),
                 ),
               ),
