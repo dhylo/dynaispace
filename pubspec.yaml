@@ -19,6 +19,12 @@ dependencies:
   printing: ^5.14.2
   image: ^4.2.0
   crypto: ^3.0.8
+  basic_utils: ^5.8.2
+  nkpdfsign: ^0.1.1
+  qr_flutter: ^4.1.0
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  pointycastle: ^4.0.0
 
 dev_dependencies:
   flutter_test:
@@ -39,3 +45,6 @@ flutter:
           weight: 600
         - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
+
+  assets:
+    - assets/images/logo_tamesti.png

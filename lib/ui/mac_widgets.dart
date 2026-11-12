@@ -189,6 +189,9 @@ class MacSidebar extends StatelessWidget {
           const SizedBox(height: 14),
           _label(context, 'Master Data'),
           _item(context, 'Pengaturan Master', Icons.settings_outlined),
+          const SizedBox(height: 14),
+          _label(context, 'Keamanan'),
+          _item(context, 'Verifikasi Dokumen', Icons.verified_user_outlined),
           _themeSwitch(context),
           const Spacer(),
           Text(

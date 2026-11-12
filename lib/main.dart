@@ -16,8 +16,11 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:pasteboard/pasteboard.dart';
 
+import 'package:qr_flutter/qr_flutter.dart';
+
 import 'ui/mac_theme.dart';
 import 'ui/mac_widgets.dart';
+import 'signing.dart';
 
 const navy = Color(0xFF12345B);
 const blue = Color(0xFF1D70B8);
@@ -80,8 +83,21 @@ String _cleanMultiline(String? input) =>
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID');
-  final store = AppStore(await SharedPreferences.getInstance());
+  final prefs = await SharedPreferences.getInstance();
+  final store = AppStore(prefs);
   await store.load();
+
+  // Load logo
+  try {
+    final byteData = await rootBundle.load('assets/images/logo_tamesti.png');
+    store.logoBytes = byteData.buffer.asUint8List();
+  } catch (e) {
+    print('Error loading logo: $e');
+  }
+
+  // Load signer
+  store.signer = await AppSigner.loadOrCreate(store.companyName);
+
   runApp(App(store: store));
 }
 
@@ -143,6 +159,8 @@ void _navigateMacMenu(BuildContext context, String value) {
       MaterialPageRoute(builder: (_) => const MasterPage()),
       (route) => route.isFirst,
     );
+  } else if (value == 'Verifikasi Dokumen') {
+    showVerificationDialog(context);
   }
 }
 
@@ -308,6 +326,8 @@ class Inspection {
 
 class AppStore extends ChangeNotifier {
   final SharedPreferences prefs;
+  AppSigner? signer;
+  Uint8List? logoBytes;
   List<Unit> units = [];
   List<Staff> staff = [];
   List<Inspection> inspections = [];
@@ -813,6 +833,11 @@ class StaffPage extends StatelessWidget {
                     trailing: Wrap(
                       children: [
                         IconButton(
+                          onPressed: () => showStaffQr(context, person, store),
+                          icon: const Icon(Icons.qr_code, color: blue),
+                          tooltip: 'Tampilkan QR Verifikasi',
+                        ),
+                        IconButton(
                           onPressed: () => editStaff(context, value: person),
                           icon: const Icon(Icons.edit),
                         ),
@@ -832,6 +857,169 @@ class StaffPage extends StatelessWidget {
             ),
     );
   }
+}
+
+Future<void> showVerificationDialog(BuildContext context) async {
+  final controller = TextEditingController();
+  await showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Verifikasi TTD Digital'),
+      content: SizedBox(
+        width: 450,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Tempel teks dari hasil scan QR TTD untuk memverifikasi keaslian dokumen.',
+              style: TextStyle(fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: controller,
+              maxLines: 8,
+              decoration: const InputDecoration(
+                hintText: 'Paste data QR di sini...',
+                border: OutlineInputBorder(),
+              ),
+              style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+        FilledButton(
+          onPressed: () {
+            final text = controller.text.trim();
+            if (text.isEmpty) return;
+
+            final lines = text.split('\n');
+            final data = <String, String>{};
+            for (final line in lines) {
+              final parts = line.split(': ');
+              if (parts.length == 2) {
+                data[parts[0].trim()] = parts[1].trim();
+              }
+            }
+
+            final store = StoreScope.of(context);
+            final certFingerprint = data['SERT'];
+            final appFingerprint = store.signer?.fingerprint;
+            final isValid = appFingerprint != null && certFingerprint == appFingerprint;
+
+            showDialog(
+              context: context,
+              builder: (ctx2) => AlertDialog(
+                title: Row(
+                  children: [
+                    Icon(
+                      isValid ? Icons.check_circle : Icons.error,
+                      color: isValid ? Colors.green : Colors.red,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(isValid ? 'TTD Valid' : 'TTD Tidak Valid'),
+                  ],
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (isValid)
+                      const Text('Dokumen ini ditandatangani secara digital oleh aplikasi resmi.')
+                    else
+                      const Text('Peringatan: Sertifikat penanda tangan tidak dikenali atau dokumen mungkin palsu.'),
+                    const Divider(height: 24),
+                    Text('Nama: ${data['Nama'] ?? '-'}'),
+                    Text('Jabatan: ${data['Jabatan'] ?? '-'}'),
+                    Text('Unit: ${data['Unit'] ?? '-'}'),
+                    Text('Tanggal: ${data['Tanggal'] ?? '-'}'),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Hash TTD: ${data['SHA256'] ?? '-'}',
+                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx2), child: const Text('OK')),
+                ],
+              ),
+            );
+          },
+          child: const Text('Verifikasi'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+}
+
+Future<void> showStaffQr(BuildContext context, Staff staff, AppStore store) async {
+  final dateStr = DateFormat('dd/MM/yyyy').format(DateTime.now());
+  
+  String qrPayload = 'TAMESTI DIGITAL VERIFY v1\n';
+  qrPayload += 'Nama: ${staff.name}\n';
+  qrPayload += 'Jabatan: ${staff.position}\n';
+  qrPayload += 'Unit: (Sesuai Laporan)\n';
+  qrPayload += 'Tanggal: $dateStr\n';
+
+  if (staff.signature != null) {
+    try {
+      final sigBytes = base64Decode(staff.signature!);
+      final hash = sha256.convert(sigBytes).toString().toUpperCase();
+      final formattedHash = hash.replaceAllMapped(
+        RegExp(r'.{4}'),
+        (match) => '${match.group(0)} ',
+      ).trim();
+      qrPayload += 'SHA256: $formattedHash\n';
+      if (store.signer != null) {
+        qrPayload += 'SERT: ${store.signer!.fingerprint}';
+      }
+    } catch (_) {}
+  }
+
+  showDialog(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('QR Verifikasi: ${staff.name}'),
+      content: SizedBox(
+        width: 300,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 200,
+              height: 200,
+              color: Colors.white,
+              padding: const EdgeInsets.all(12),
+              child: QrImageView(
+                data: qrPayload,
+                version: QrVersions.auto,
+                size: 200.0,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Scan QR ini untuk memverifikasi identitas penanda tangan.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: qrPayload));
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Teks verifikasi disalin')));
+          },
+          child: const Text('Salin Teks'),
+        ),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+      ],
+    ),
+  );
 }
 
 Future<void> editStaff(BuildContext context, {Staff? value}) async {
@@ -2097,18 +2285,48 @@ Future<Uint8List> buildPdf(
         RegExp(r'.{4}'),
         (match) => '${match.group(0)} ',
       ).trim();
-      qrPayload += 'SHA256: $formattedHash';
+      qrPayload += 'SHA256: $formattedHash\n';
+      if (store.signer != null) {
+        qrPayload += 'SERT: ${store.signer!.fingerprint}';
+      }
     } catch (_) {
       qrPayload += 'SHA256: INVALID_DATA';
     }
   }
 
   // TTD otomatis: QR di tengah slot
-  const qrSize = 78.0;
+  const qrSize = 84.0;
   final sigSlotLeft = _signatureSlotLeft();
   final sigSlotTop = _signatureSlotTop(n);
   final sigLeft = sigSlotLeft + (_pdfSigSlotW - qrSize) / 2;
   final sigTop = sigSlotTop + 2.0; // QR naik 6 pt, jarak atas/bawah seimbang
+
+  pw.Widget renderQr() {
+    return pw.Stack(
+      alignment: pw.Alignment.center,
+      children: [
+        pw.SizedBox(
+          width: qrSize,
+          height: qrSize,
+          child: pw.BarcodeWidget(
+            barcode: pw.Barcode.qrCode(errorCorrectLevel: pw.BarcodeQRCorrectionLevel.high),
+            data: qrPayload,
+            drawText: false,
+          ),
+        ),
+        if (store.logoBytes != null)
+          pw.Container(
+            width: qrSize * 0.22,
+            height: qrSize * 0.22,
+            decoration: const pw.BoxDecoration(
+              color: PdfColors.white,
+            ),
+            padding: const pw.EdgeInsets.all(1),
+            child: pw.Image(pw.MemoryImage(store.logoBytes!), fit: pw.BoxFit.contain),
+          ),
+      ],
+    );
+  }
 
   document.addPage(
     pw.Page(
@@ -2313,14 +2531,7 @@ Future<Uint8List> buildPdf(
               pw.Positioned(
                 left: sigLeft,
                 top: sigTop,
-                child: pw.SizedBox(
-                  width: qrSize,
-                  height: qrSize,
-                  child: pw.BarcodeWidget(
-                    barcode: pw.Barcode.qrCode(),
-                    data: qrPayload,
-                  ),
-                ),
+                child: renderQr(),
               ),
             if (includeSignature && (signerName.isNotEmpty || signerSignature != null))
               pw.Positioned(
@@ -2384,7 +2595,16 @@ Future<Uint8List> buildPdf(
       },
     ),
   );
-  return document.save();
+  final bytes = await document.save();
+  if (includeSignature && store.signer != null) {
+    return await store.signer!.signPdf(
+      bytes,
+      reason: 'Laporan Inspeksi BUJP',
+      location: unit,
+      name: store.companyName,
+    );
+  }
+  return bytes;
 }
 
 class PdfPage extends StatefulWidget {
