@@ -25,20 +25,12 @@ const _pdfSigSlotW = 225.0;
 const _pdfSigSlotH = 102.0;
 const _pdfSigImageW = 150.0;
 const _pdfSigImageH = 75.0;
-const _sigMinScale = 0.5;
-const _sigMaxScale = 1.15;
 const _sigDefaultScale = 0.75;
 // Fixed name position inside signature slot. Signature moves above it.
 const _sigNameTop = 90.0;
-// TTD boleh turun menimpa nama sejauh 18 pt (dasar TTD 90 → 108).
-const _sigOverlapPt = 18.0;
-// Slot mulai 33 pt di bawah baris "Mengetahui,". TTD boleh naik sampai sana.
-const _sigUpPt = 33.0;
 const _sigFooterH = 140.0;
-const _sigLayoutVersion = 9;
 
 const _pdfPageW = 595.28;
-const _pdfPageH = 841.89; // A4 width/height in pt
 const _pdfPagePadLeft = 42.0;
 const _pdfPagePadTop = 35.0;
 const _pdfPagePadRight = 42.0;
@@ -74,7 +66,6 @@ double _signatureSlotLeft() {
   return rightColLeft + (rightColW - _pdfSigSlotW) / 2;
 }
 
-const _signatureRasterDpi = 110.0;
 
 List<double> _signatureImageSize(String? encoded, double scale) {
   const fallbackRatio = _pdfSigImageW / _pdfSigImageH;
@@ -100,15 +91,6 @@ List<double> _signatureImageSizeFromAspect(double ratio, double scale) {
       : _pdfSigImageH * safeRatio;
   final baseH = baseW / safeRatio;
   return [baseW * scale, baseH * scale];
-}
-
-double _defaultSignatureY(String? encoded, double scale) {
-  final sigH = _signatureImageSize(encoded, scale)[1];
-  final minTop = -_sigUpPt;
-  final maxTop = _sigNameTop + _sigOverlapPt - sigH;
-  final moveH = maxTop - minTop;
-  if (moveH <= 0) return 0.0;
-  return ((_sigNameTop - sigH - minTop) / moveH).clamp(0.0, 1.0).toDouble();
 }
 
 final dates = DateFormat('dd/MM/yyyy');
@@ -212,18 +194,27 @@ class Staff {
   String id;
   String name;
   String position;
-  Staff({required this.id, required this.name, this.position = ''});
+  String? signature; // base64 PNG
+
+  Staff({
+    required this.id,
+    required this.name,
+    this.position = '',
+    this.signature,
+  });
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'position': position,
+    'signature': signature,
   };
   factory Staff.fromJson(Map<String, dynamic> json) {
     return Staff(
       id: json['id'] as String,
       name: json['name'] as String,
       position: (json['position'] ?? '') as String,
+      signature: json['signature'] as String?,
     );
   }
 }
@@ -266,6 +257,7 @@ class Inspection {
   bool signatureCropped;
   bool sigPosV2;
   int sigLayoutVersion;
+  bool showSignature;
 
   Inspection({
     required this.id,
@@ -283,6 +275,7 @@ class Inspection {
     this.signatureCropped = false,
     this.sigPosV2 = false,
     this.sigLayoutVersion = 0,
+    this.showSignature = true,
   });
 
   Map<String, dynamic> toJson() => {
@@ -301,6 +294,7 @@ class Inspection {
     'signatureCropped': signatureCropped,
     'sigPosV2': sigPosV2,
     'sigLayoutVersion': sigLayoutVersion,
+    'showSignature': showSignature,
   };
 
   factory Inspection.fromJson(Map<String, dynamic> json) {
@@ -323,6 +317,7 @@ class Inspection {
       signatureCropped: json['signatureCropped'] as bool? ?? false,
       sigPosV2: json['sigPosV2'] as bool? ?? false,
       sigLayoutVersion: json['sigLayoutVersion'] as int? ?? 0,
+      showSignature: json['showSignature'] as bool? ?? true,
     );
   }
 }
@@ -769,10 +764,41 @@ class StaffPage extends StatelessWidget {
                 return Card(
                   child: ListTile(
                     title: Text(person.name),
-                    subtitle: Text(
-                      person.position.isEmpty
-                          ? 'Jabatan belum diisi'
-                          : person.position,
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          person.position.isEmpty
+                              ? 'Jabatan belum diisi'
+                              : person.position,
+                        ),
+                        if (person.signature != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Container(
+                              height: 24,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.green.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.check_circle, size: 12, color: Colors.green),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'TTD Tersedia',
+                                    style: TextStyle(fontSize: 10, color: Colors.green),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     trailing: Wrap(
                       children: [
@@ -801,49 +827,93 @@ class StaffPage extends StatelessWidget {
 Future<void> editStaff(BuildContext context, {Staff? value}) async {
   final name = TextEditingController(text: value?.name ?? '');
   final position = TextEditingController(text: value?.position ?? '');
+  String? signature = value?.signature;
+
+  Future<String?> pickSignature() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.image);
+    if (result != null && result.files.single.path != null) {
+      final bytes = await XFile(result.files.single.path!).readAsBytes();
+      final decoded = img.decodeImage(bytes);
+      if (decoded != null) {
+        final resized = img.copyResize(decoded, width: 600);
+        return base64Encode(img.encodePng(resized));
+      }
+    }
+    return null;
+  }
+
   final result = await showDialog<Staff>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(value == null ? 'Tambah Staff / PIC' : 'Edit Staff / PIC'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(labelText: 'Nama staff / PIC'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: position,
-              decoration: const InputDecoration(labelText: 'Jabatan'),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Batal'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (name.text.trim().isEmpty) return;
-            Navigator.pop(
-              dialogContext,
-              Staff(
-                id:
-                    value?.id ??
-                    DateTime.now().microsecondsSinceEpoch.toString(),
-                name: name.text.trim(),
-                position: position.text.trim(),
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: Text(value == null ? 'Tambah Staff / PIC' : 'Edit Staff / PIC'),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(labelText: 'Nama staff / PIC'),
               ),
-            );
-          },
-          child: const Text('Simpan'),
+              const SizedBox(height: 12),
+              TextField(
+                controller: position,
+                decoration: const InputDecoration(labelText: 'Jabatan'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text('Tanda Tangan: '),
+                  const SizedBox(width: 8),
+                  if (signature != null)
+                    Container(
+                      width: 100,
+                      height: 50,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey),
+                      ),
+                      child: Image.memory(base64Decode(signature!), fit: BoxFit.contain),
+                    ),
+                  TextButton(
+                    onPressed: () async {
+                      final sig = await pickSignature();
+                      if (sig != null) {
+                        setState(() => signature = sig);
+                      }
+                    },
+                    child: const Text('Upload'),
+                  ),
+                  if (signature != null)
+                    IconButton(onPressed: () => setState(() => signature = null), icon: const Icon(Icons.delete, color: Colors.red)),
+                ],
+              ),
+            ],
+          ),
         ),
-      ],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (name.text.trim().isEmpty) return;
+              Navigator.pop(
+                ctx,
+                Staff(
+                  id: value?.id ??
+                      DateTime.now().microsecondsSinceEpoch.toString(),
+                  name: name.text.trim(),
+                  position: position.text.trim(),
+                  signature: signature,
+                ),
+              );
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
     ),
   );
   name.dispose();
@@ -1184,10 +1254,20 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<String>(
+                        isExpanded: true,
                         initialValue: selectedSignerId,
                         decoration: const InputDecoration(
                           labelText: 'Nama TTD (PIC)',
                         ),
+                        selectedItemBuilder: (ctx) => store.staff
+                            .map(
+                              (p) => Text(
+                                '${p.name} - ${p.position.isEmpty ? '-' : p.position}',
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
+                            )
+                            .toList(),
                         items: store.staff
                             .map(
                               (person) => DropdownMenuItem(
@@ -1206,18 +1286,55 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                       ),
                     ),
                     const SizedBox(width: 18),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'Tanda Tangan Digital',
                             style: TextStyle(fontWeight: FontWeight.w600),
                           ),
-                          SizedBox(height: 8),
-                          Text(
-                            'Upload & atur posisi tanda tangan dilakukan di halaman Preview PDF.',
-                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Icon(
+                                (store.findStaff(selectedSignerId)?.signature !=
+                                            null ||
+                                        data.signature != null)
+                                    ? Icons.check_circle
+                                    : Icons.info_outline,
+                                size: 16,
+                                color: (store
+                                                .findStaff(selectedSignerId)
+                                                ?.signature !=
+                                            null ||
+                                        data.signature != null)
+                                    ? Colors.green
+                                    : Colors.grey,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  (store
+                                                  .findStaff(selectedSignerId)
+                                                  ?.signature !=
+                                              null ||
+                                          data.signature != null)
+                                      ? 'Tanda Tangan tersedia'
+                                      : 'PIC ini belum memiliki Tanda Tangan. Atur di Master Staff.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: (store
+                                                    .findStaff(selectedSignerId)
+                                                    ?.signature !=
+                                                null ||
+                                            data.signature != null)
+                                        ? Colors.green
+                                        : Colors.grey,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -1313,11 +1430,22 @@ class FindingEditor extends StatelessWidget {
             Expanded(
               flex: 3,
               child: DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: staff.any((person) => person.id == finding.picId)
                     ? finding.picId
                     : null,
                 style: const TextStyle(fontSize: 13),
                 decoration: const InputDecoration(labelText: 'PIC'),
+                selectedItemBuilder: (ctx) => staff
+                    .map(
+                      (p) => Text(
+                        p.name,
+                        style: const TextStyle(fontSize: 13),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    )
+                    .toList(),
                 items: staff
                     .map(
                       (person) => DropdownMenuItem(
@@ -1898,35 +2026,20 @@ Future<Uint8List> buildPdf(
   final bold = pw.Font.helveticaBold();
   final signerStaff = store.findStaff(data.picSignerId);
   final signerName = signerStaff?.name ?? '';
+  final signerSignature = data.showSignature
+      ? (signerStaff?.signature ?? data.signature)
+      : null;
 
   final n = data.findings.length;
   final rowH = _pdfRowHeight(n);
-  final useSavedSignatureLayout =
-      data.sigAbsolute &&
-      data.sigPosV2 &&
-      data.sigLayoutVersion >= _sigLayoutVersion;
-  final sigScale =
-      (useSavedSignatureLayout ? data.sigW : _sigDefaultScale)
-          ?.clamp(_sigMinScale, _sigMaxScale)
-          .toDouble() ??
-      _sigDefaultScale;
-  final sigSize = _signatureImageSize(data.signature, sigScale);
+  // TTD otomatis: posisi statis di tengah slot, tanpa drag.
+  final sigSize = _signatureImageSize(signerSignature, _sigDefaultScale);
   final sigImageW = sigSize[0];
   final sigImageH = sigSize[1];
-  final sigX = (useSavedSignatureLayout ? (data.sigX ?? 0.5) : 0.5)
-      .clamp(0.0, 1.0)
-      .toDouble();
-  final defaultY = _defaultSignatureY(data.signature, sigScale);
-  final sigY = (useSavedSignatureLayout ? (data.sigY ?? defaultY) : defaultY)
-      .clamp(0.0, 1.0)
-      .toDouble();
   final sigSlotLeft = _signatureSlotLeft();
   final sigSlotTop = _signatureSlotTop(n);
-  final sigMinTop = -_sigUpPt;
-  final sigMaxTop = _sigNameTop + _sigOverlapPt - sigImageH;
-  final sigMoveH = sigMaxTop - sigMinTop;
-  final sigLeft = sigSlotLeft + sigX * (_pdfSigSlotW - sigImageW);
-  final sigTop = sigSlotTop + sigMinTop + sigY * sigMoveH;
+  final sigLeft = sigSlotLeft + (_pdfSigSlotW - sigImageW) / 2;
+  final sigTop = sigSlotTop + _sigNameTop - sigImageH - 2;
 
   document.addPage(
     pw.Page(
@@ -2127,7 +2240,7 @@ Future<Uint8List> buildPdf(
         return pw.Stack(
           children: [
             pw.Positioned.fill(child: pageContent),
-            if (includeSignature && data.signature != null)
+            if (includeSignature && signerSignature != null)
               pw.Positioned(
                 left: sigLeft,
                 top: sigTop,
@@ -2135,13 +2248,12 @@ Future<Uint8List> buildPdf(
                   width: sigImageW,
                   height: sigImageH,
                   child: pw.Image(
-                    pw.MemoryImage(base64Decode(data.signature!)),
+                    pw.MemoryImage(base64Decode(signerSignature)),
                     fit: pw.BoxFit.contain,
                   ),
                 ),
               ),
-            if (includeSignature &&
-                (signerName.isNotEmpty || data.signature != null))
+            if (includeSignature && (signerName.isNotEmpty || signerSignature != null))
               pw.Positioned(
                 left: sigSlotLeft,
                 top: sigSlotTop + _sigNameTop,
@@ -2221,478 +2333,76 @@ class PdfPage extends StatefulWidget {
   State<PdfPage> createState() => _PdfPageState();
 }
 
-class _SignatureSlotPainter extends CustomPainter {
-  final double slotW;
-  final double slotH;
-
-  const _SignatureSlotPainter({required this.slotW, required this.slotH});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final moveAreaH = _sigUpPt + _sigNameTop + _sigOverlapPt;
-    final moveAreaPaint = Paint()..color = blue.withValues(alpha: 0.025);
-    canvas.drawRect(Rect.fromLTWH(0, 0, slotW, moveAreaH), moveAreaPaint);
-
-    const dash = 8.0;
-    const gap = 5.0;
-
-    void drawDashedRect(Rect rect, Paint paint) {
-      void drawHorizontal(double y) {
-        for (var x = rect.left; x < rect.right; x += dash + gap) {
-          canvas.drawLine(
-            Offset(x, y),
-            Offset((x + dash).clamp(rect.left, rect.right), y),
-            paint,
-          );
-        }
-      }
-
-      void drawVertical(double x) {
-        for (var y = rect.top; y < rect.bottom; y += dash + gap) {
-          canvas.drawLine(
-            Offset(x, y),
-            Offset(x, (y + dash).clamp(rect.top, rect.bottom)),
-            paint,
-          );
-        }
-      }
-
-      drawHorizontal(rect.top);
-      drawHorizontal(rect.bottom);
-      drawVertical(rect.left);
-      drawVertical(rect.right);
-    }
-
-    final moveAreaPaintLine = Paint()
-      ..color = blue.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    drawDashedRect(Rect.fromLTWH(0, 0, slotW, moveAreaH), moveAreaPaintLine);
-
-    final guidePaint = Paint()
-      ..color = blue.withValues(alpha: 0.55)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    drawDashedRect(Rect.fromLTWH(0, 0, slotW, moveAreaH), guidePaint);
-
-    final namePaint = Paint()
-      ..color = blue.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawLine(
-      Offset(0, _sigUpPt + _sigNameTop),
-      Offset(slotW, _sigUpPt + _sigNameTop),
-      namePaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _SignatureSlotPainter oldDelegate) =>
-      oldDelegate.slotW != slotW || oldDelegate.slotH != slotH;
-}
-
 class _PdfPageState extends State<PdfPage> {
   int _rev = 0;
-  bool _editingSig = false;
-  ImageProvider? _page1Image;
-  double _sigX = 0;
-  double _sigY = 0;
-  double _sigW = _sigDefaultScale;
   late Uint8List _currentBytes;
-  late final TransformationController _txCtrl = TransformationController();
-  double _lastFittedScale = 0;
-  Uint8List? _sigBytes;
-  double _sigAspect = 2.0;
-
-  // Reference area size for signature positioning (matches PDF Stack: 150x80)
 
   @override
   void initState() {
     super.initState();
     _currentBytes = widget.bytes;
-    final (sigW, sigX, sigY) = _loadSavedSigPosition();
-    _sigW = sigW;
-    _sigX = sigX;
-    _sigY = sigY;
-    _cacheSignature();
   }
 
-  void _initMatrix(double viewW, double viewH) {
-    final ratio = _pdfPageW / _pdfPageH;
-    final boxW = viewW < viewH * ratio ? viewW : viewH * ratio;
-    final fittedScale = boxW / _pdfPageW;
-    if (fittedScale == _lastFittedScale) return;
-    _lastFittedScale = fittedScale;
-    final translateX = (viewW - _pdfPageW * fittedScale) / 2;
-    final translateY = (viewH - _pdfPageH * fittedScale) / 2;
-    _txCtrl.value = Matrix4.identity()
-      ..translateByDouble(translateX, translateY, 0, 1)
-      ..scaleByDouble(fittedScale, fittedScale, fittedScale, 1);
-  }
-
-  Future<void> _pickAndSetSignature() async {
-    final result = await pickImage();
-    if (result != null) {
-      widget.data.signature = base64Encode(result);
-      _sigW = _sigDefaultScale;
-      _sigX = 0.5;
-      _sigY = _defaultSignatureY(widget.data.signature, _sigW);
-      _cacheSignature();
-      widget.data.sigX = _sigX;
-      widget.data.sigY = _sigY;
-      widget.data.sigW = _sigW;
-      widget.data.sigPosV2 = true;
-      widget.data.sigLayoutVersion = _sigLayoutVersion;
-      await widget.store.saveInspection(widget.data);
-      // Build PDF tanpa TTD sebagai latar editor.
-      final newBytes = await buildPdf(
-        widget.data,
-        widget.store,
-        includeSignature: false,
-      );
-      if (!mounted) return;
-      setState(() {
-        _currentBytes = newBytes;
-        _rev++;
-      });
-      await _enterEditMode();
-    }
-  }
-
-  (double, double, double) _loadSavedSigPosition() {
-    final useSavedPosition =
-        widget.data.sigAbsolute &&
-        widget.data.sigPosV2 &&
-        widget.data.sigLayoutVersion >= _sigLayoutVersion;
-    final sigW =
-        (useSavedPosition ? widget.data.sigW : _sigDefaultScale)
-            ?.clamp(_sigMinScale, _sigMaxScale)
-            .toDouble() ??
-        _sigDefaultScale;
-    final sigX = useSavedPosition ? (widget.data.sigX ?? 0.5) : 0.5;
-    final sigY = useSavedPosition
-        ? (widget.data.sigY ?? _defaultSignatureY(widget.data.signature, sigW))
-        : _defaultSignatureY(widget.data.signature, sigW);
-    return (sigW, sigX, sigY);
-  }
-
-  Future<void> _enterEditMode() async {
-    if (widget.data.signature == null) {
-      await _pickAndSetSignature();
-      return;
-    }
-    final (sigW, sigX, sigY) = _loadSavedSigPosition();
-    _sigW = sigW;
-    _sigX = sigX;
-    _sigY = sigY;
-    _lastFittedScale = 0;
-    _txCtrl.value = Matrix4.identity();
-    _page1Image = null;
-    _cacheSignature();
-    setState(() => _editingSig = true);
-    // Build PDF tanpa TTD sebagai latar editor.
-    final cleanBytes = await buildPdf(
-      widget.data,
-      widget.store,
-      includeSignature: false,
-    );
-    setState(() => _currentBytes = cleanBytes);
-    await _rasterizePage1();
-  }
-
-  void _cacheSignature() {
-    if (widget.data.signature == null) {
-      _sigBytes = null;
-      _sigAspect = 2.0;
-      return;
-    }
-    try {
-      final bytes = base64Decode(widget.data.signature!);
-      final decoded = img.decodeImage(bytes);
-      if (decoded != null && decoded.height > 0) {
-        _sigBytes = Uint8List.fromList(bytes);
-        _sigAspect = decoded.width / decoded.height;
-      } else {
-        _sigBytes = null;
-        _sigAspect = 2.0;
-      }
-    } catch (_) {
-      _sigBytes = null;
-      _sigAspect = 2.0;
-    }
-  }
-
-  Future<void> _rasterizePage1() async {
-    try {
-      await for (final page in Printing.raster(
-        _currentBytes,
-        pages: [0],
-        dpi: _signatureRasterDpi,
-      )) {
-        final png = await page.toPng();
-        if (mounted) {
-          setState(() {
-            _page1Image = MemoryImage(png);
-          });
-        }
-        break;
-      }
-    } catch (_) {
-      if (mounted) {
-        showInfo(context, 'Raster PDF tidak didukung di platform ini.');
-        final cleanBytes = await buildPdf(widget.data, widget.store);
-        setState(() {
-          _currentBytes = cleanBytes;
-          _editingSig = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _resetSig() async {
-    _sigW = _sigDefaultScale;
-    _sigX = 0.5;
-    _sigY = _defaultSignatureY(widget.data.signature, _sigW);
-    _cacheSignature();
-    setState(() {});
-  }
-
-  Future<void> _saveSig() async {
-    widget.data.sigX = _sigX;
-    widget.data.sigY = _sigY;
-    widget.data.sigW = _sigW;
-    widget.data.sigAbsolute = true;
-    widget.data.sigPosV2 = true;
-    widget.data.sigLayoutVersion = _sigLayoutVersion;
+  Future<void> _toggleSignature(bool show) async {
+    widget.data.showSignature = show;
+    final bytes = await buildPdf(widget.data, widget.store);
     await widget.store.saveInspection(widget.data);
-    final newBytes = await buildPdf(widget.data, widget.store);
-    if (!mounted) return;
     setState(() {
-      _currentBytes = newBytes;
-      _editingSig = false;
-      _page1Image = null;
-      _sigBytes = null;
+      _currentBytes = bytes;
       _rev++;
     });
-  }
-
-  Future<void> _exitEditMode() async {
-    final cleanBytes = await buildPdf(widget.data, widget.store);
-    if (!mounted) return;
-    setState(() {
-      _currentBytes = cleanBytes;
-      _editingSig = false;
-      _page1Image = null;
-      _sigBytes = null;
-      _rev++;
-    });
-  }
-
-  @override
-  void dispose() {
-    _txCtrl.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final preview = _editingSig && _page1Image != null
-        ? Theme(data: macLightTheme(), child: _buildPageSigEditor())
-        : _editingSig && _page1Image == null
-        ? const Center(child: CircularProgressIndicator())
-        : Theme(
-            data: macLightTheme(),
-            child: PdfPreview(
-              key: ValueKey(_rev),
-              build: (_) async => _currentBytes,
-              canChangePageFormat: false,
-              canChangeOrientation: false,
-              canDebug: false,
-              allowPrinting: true,
-              allowSharing: true,
-              actions: [
-                IconButton(
-                  tooltip: 'Upload TTD / Stempel',
-                  icon: const Icon(Icons.upload_file),
-                  onPressed: _pickAndSetSignature,
-                ),
-              ],
-            ),
-          );
+    final signer = widget.store.findStaff(widget.data.picSignerId);
+    final hasSig = (signer?.signature != null || widget.data.signature != null);
 
     return Scaffold(
       body: MacShell(
         selected: 'Inspeksi Bulanan',
         onSelected: (value) => _navigateMacMenu(context, value),
-        title: _editingSig ? 'Atur Posisi TTD' : 'Preview PDF',
+        title: 'Preview PDF',
         actions: [
-          if (!_editingSig)
-            IconButton(
-              tooltip: widget.data.signature == null
-                  ? 'Upload TTD'
-                  : 'Atur TTD',
-              onPressed: _enterEditMode,
-              icon: Icon(
-                widget.data.signature == null ? Icons.draw : Icons.edit,
+          Row(
+            children: [
+              const Text('Tampilkan TTD', style: TextStyle(fontSize: 12)),
+              const SizedBox(width: 8),
+              Switch(
+                value: widget.data.showSignature && hasSig,
+                onChanged: hasSig ? _toggleSignature : null,
               ),
-            ),
-          if (_editingSig) ...[
-            TextButton.icon(
-              onPressed: _pickAndSetSignature,
-              icon: const Icon(Icons.upload_file, size: 16),
-              label: const Text('Ganti File'),
-            ),
-            TextButton(onPressed: _resetSig, child: const Text('Reset')),
-            TextButton(onPressed: _exitEditMode, child: const Text('Batal')),
-            FilledButton(onPressed: _saveSig, child: const Text('Simpan')),
-            const SizedBox(width: 8),
-          ],
+              if (!hasSig)
+                const Padding(
+                  padding: EdgeInsets.only(left: 8),
+                  child: Tooltip(
+                    message: 'PIC belum memiliki TTD di Master Staff',
+                    child: Icon(
+                      Icons.info_outline,
+                      size: 16,
+                      color: Colors.orange,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 16),
         ],
-        child: preview,
+        child: Theme(
+          data: macLightTheme(),
+          child: PdfPreview(
+            key: ValueKey(_rev),
+            build: (_) async => _currentBytes,
+            canChangePageFormat: false,
+            canChangeOrientation: false,
+            canDebug: false,
+            allowPrinting: true,
+            allowSharing: true,
+          ),
+        ),
       ),
     );
   }
-
-  Widget _buildPageSigEditor() {
-    return Column(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final viewW = constraints.maxWidth;
-              final viewH = constraints.maxHeight;
-              final ratio = _pdfPageW / _pdfPageH;
-              final boxW = viewW < viewH * ratio ? viewW : viewH * ratio;
-              final fittedScale = boxW / _pdfPageW;
-              if ((_lastFittedScale - fittedScale).abs() > 0.0001) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) _initMatrix(viewW, viewH);
-                });
-              }
-              final slotW = _pdfSigSlotW;
-              final slotH = _pdfSigSlotH;
-              final slotLeft = _signatureSlotLeft();
-              final slotTop = _signatureSlotTop(widget.data.findings.length);
-              final sigSize = _signatureImageSizeFromAspect(_sigAspect, _sigW);
-              final sigPointW = sigSize[0];
-              final sigPointH = sigSize[1];
-              final sigW = sigPointW;
-              final sigH = sigPointH;
-              final sigMinTop = -_sigUpPt;
-              final sigMaxTop = _sigNameTop + _sigOverlapPt - sigPointH;
-              final sigMoveH = sigMaxTop - sigMinTop;
-              final sigTop = slotTop + sigMinTop + _sigY * sigMoveH;
-              final signerName =
-                  widget.store.findStaff(widget.data.picSignerId)?.name ?? '';
-
-              return InteractiveViewer(
-                constrained: false,
-                panEnabled: true,
-                scaleEnabled: true,
-                minScale: 0.1,
-                maxScale: 8.0,
-                boundaryMargin: const EdgeInsets.all(double.infinity),
-                transformationController: _txCtrl,
-                child: SizedBox(
-                  width: _pdfPageW,
-                  height: _pdfPageH,
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: Image(image: _page1Image!, fit: BoxFit.fill),
-                      ),
-                      Positioned(
-                        left: slotLeft,
-                        top: slotTop - _sigUpPt,
-                        child: CustomPaint(
-                          size: Size(
-                            slotW.toDouble(),
-                            _sigUpPt + _sigNameTop + _sigOverlapPt,
-                          ),
-                          painter: _SignatureSlotPainter(
-                            slotW: slotW,
-                            slotH: slotH,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: slotLeft + _sigX * (slotW - sigW),
-                        top: sigTop,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onPanUpdate: (details) {
-                            setState(() {
-                              final dxInPoints = details.delta.dx;
-                              final dyInPoints = details.delta.dy;
-                              _sigX +=
-                                  dxInPoints /
-                                  (slotW - sigW).clamp(1.0, double.infinity);
-                              _sigY +=
-                                  dyInPoints /
-                                  sigMoveH.clamp(1.0, double.infinity);
-                              _sigX = _sigX.clamp(0.0, 1.0);
-                              _sigY = _sigY.clamp(0.0, 1.0);
-                            });
-                          },
-                          child: SizedBox(
-                            width: sigW,
-                            height: sigH,
-                            child: _sigBytes != null
-                                ? Image.memory(
-                                    _sigBytes!,
-                                    fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.high,
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: slotLeft,
-                        top: slotTop + _sigNameTop,
-                        width: slotW,
-                        child: IgnorePointer(
-                          child: Text(
-                            signerName,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 9,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: navy,
-          child: Row(
-            children: [
-              const Text(
-                'Ukuran TTD:',
-                style: TextStyle(color: Colors.white, fontSize: 13),
-              ),
-              Expanded(
-                child: Slider(
-                  value: _sigW,
-                  min: _sigMinScale,
-                  max: _sigMaxScale,
-                  divisions: 13,
-                  label: '${(_sigW * 100).round()}%',
-                  activeColor: Colors.white,
-                  onChanged: (v) => setState(() => _sigW = v),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }
+
+
