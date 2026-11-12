@@ -2108,7 +2108,7 @@ Future<Uint8List> buildPdf(
   final sigSlotLeft = _signatureSlotLeft();
   final sigSlotTop = _signatureSlotTop(n);
   final sigLeft = sigSlotLeft + (_pdfSigSlotW - qrSize) / 2;
-  final sigTop = sigSlotTop + 8.0; // Margin dari "Mengetahui,"
+  final sigTop = sigSlotTop + 2.0; // QR naik 6 pt, jarak atas/bawah seimbang
 
   document.addPage(
     pw.Page(
