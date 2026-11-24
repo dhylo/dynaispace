@@ -4,11 +4,13 @@
 
 - Fitur baru: **Evidence SLA Bulanan** — laporan 11 point tetap, satu point per halaman PDF + halaman judul.
 - Data model terpisah: `SlaEvidence` → `SlaPoint` (11 judul tetap), disimpan di `AppStore.slaEvidences` (prefs key `slaEvidences`).
-- Form Evidence SLA: edit lokasi, bulan, toggle "Tidak ada kegiatan", dan foto per point (maks. 9 foto/point).
+- Form Evidence SLA: edit lokasi, bulan, toggle "Tidak ada kegiatan", dan foto per point (maks. 12 foto/point).
 - Upload foto 3 mode: **file picker** (`withData: true` + fallback baca dari `path` saat `bytes == null` di desktop), **paste** (`Ctrl/Cmd+V` via `Pasteboard.image`), dan **drag & drop** (`DropTarget` per point dengan highlight).
-- Preview PDF SLA: toolbar macOS dengan tombol **Print** (`Printing.layoutPdf`) dan **Simpan PDF**.
+- Preview PDF SLA: toolbar macOS hanya tombol **Simpan PDF**; **Print** memakai tombol bawaan `PdfPreview`.
+- Semua halaman PDF dan preview dipaksa A4 (`pageFormat`/`initialPageFormat: PdfPageFormat.a4`).
+- Grid foto SLA mengikuti layout Word: 1–6 foto = 2 baris × 3 kolom tinggi 6,85 cm; 7–12 foto = 3 baris × 4 kolom tinggi 4,50 cm; foto pertama rapat margin kiri, terakhir rapat margin kanan; sisa satu foto melebar 2/3 dari baris atas.
 - Nama file PDF: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` dengan auto-increment jika sudah ada.
-- Foto di PDF dirender lossless via `ImageStorage.loadImage(base64)` → `pw.MemoryImage`, identik dengan alur inspeksi (tanpa kompresi JPEG).
+- Foto di PDF dirender lossless via `ImageStorage.loadImage(base64)` → `pw.MemoryImage`, identik dengan alur inspeksi (tanpa kompresi JPEG). Lebar gambar grid dieksplisitkan agar tidak terpotong di halaman A4 (perbaikan bug 2 foto hanya tampil 1).
 - Perbaikan build Android: `compileSdk = 36`, `file_picker ^10.3.0`, AGP 9.0 deprecated API cleanup.
 
 ## v0.3.0-alpha+1

@@ -15,8 +15,8 @@
 - ✅ `_sigDefaultScale = 0.75`
 - ✅ Garis bantu editor menunjukkan area drag penuh (33 pt up)
 - ✅ Evidence SLA Bulanan: model terpisah, 11 point tetap, PDF 12 halaman
-- ✅ Upload foto: picker + paste (Ctrl/Cmd+V) + drag & drop, maks 9/point
-- ✅ Print di toolbar preview PDF SLA; render foto lossless seperti inspeksi
+- ✅ Upload foto: picker + paste (Ctrl/Cmd+V) + drag & drop, maks 12/point
+- ✅ Grid SLA A4 (2×3 @6,85 cm / 3×4 @4,50 cm, sisa 2/3); print bawaan preview; render lossless seperti inspeksi
 - ✅ `flutter analyze`: 0 error (13 info lama)
 - ✅ `flutter build apk --debug`: success
 - ⏳ Test manual UI: upload → preview → print → save

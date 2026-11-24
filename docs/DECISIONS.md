@@ -6,11 +6,14 @@
 - Judul point tidak bisa diubah user; yang bisa diedit: lokasi, bulan, status "Tidak ada kegiatan", dan foto.
 - Toggle "Tidak ada kegiatan" memakai checkbox manual (bukan deteksi otomatis dari foto kosong).
 - PDF SLA: 1 point = 1 halaman A4, total 11 halaman + 1 halaman judul.
-- Foto per point dibatasi 9 (konsisten dengan `combineImagesToGrid` yang maksimal 9 foto).
+- Foto per point dibatasi 12; upload ke-13 ditolak. `combineImagesToGrid()` lama (maks 9) tetap dipakai inspeksi, tidak disentuh.
 - Upload foto tersedia lewat 3 jalur yang semuanya masuk ke helper `_addPhotoBytes()`: file picker, paste (`Pasteboard.image` + `Ctrl/Cmd+V`), drag & drop (`DropTarget`).
 - `FilePicker.platform.pickFiles()` wajib `withData: true`; tetap ada fallback baca `File(file.path!)` karena desktop bisa mengembalikan `bytes == null`.
 - Foto PDF harus lossless: `combineImagesToGrid()` menghasilkan base64 PNG lalu `ImageStorage.loadImage()` → byte asli → `pw.MemoryImage`. Dilarang `.codeUnits` atau `encodeJpg`.
-- Print hanya tersedia di halaman preview PDF (toolbar), bukan menu Beranda.
+- Print memakai tombol bawaan `PdfPreview`; tombol Print di toolbar/navbar SLA dihapus (duplikat).
+- Grid SLA memakai `buildSlaPhotoGrid()`, bukan `combineImagesToGrid()`: tinggi 6,85 cm (≤6 foto, 2×3) atau 4,50 cm (7–12 foto, 3×4), margin narrow 1,27 cm, foto pertama/terakhir rapat margin, sisa satu foto selebar 2/3 baris atas.
+- `pw.Image` pada grid SLA wajib punya `width` eksplisit — tanpa itu gambar melewati batas A4 dan tampil terpotong (bug 2 foto → 1).
+- Semua output PDF (inspeksi & SLA) dipaksa A4 lewat `pageFormat` dan `initialPageFormat: PdfPageFormat.a4`.
 - Nama file PDF SLA: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf`, auto-increment ` 2`, ` 3`, ...
 
 ## v0.3.0-alpha

@@ -3803,6 +3803,93 @@ Future<String> combineImagesToGrid(List<String> base64OrPathList) async {
   return base64Encode(img.encodePng(canvas));
 }
 
+/// Lossless, A4-proportioned photo grid for Evidence SLA.
+/// Height follows the Word reference: 6.85 cm for <=6 photos (2 rows x 3 cols),
+/// 4.50 cm for 7-12 photos (3 rows x 4 cols). Column widths come from A4
+/// narrow margins (1.27 cm). Photos are fitted without crop or stretch.
+Future<String> buildSlaPhotoGrid(List<String> hashes) async {
+  if (hashes.isEmpty) return '';
+
+  final decoded = <img.Image>[];
+  for (final hash in hashes) {
+    try {
+      final bytes = await ImageStorage.loadImage(hash);
+      final image = img.decodeImage(bytes);
+      if (image != null) decoded.add(image);
+    } catch (_) {}
+  }
+  if (decoded.isEmpty) return '';
+
+  const double pxPerCm = 100;
+  const double pageWidthCm = 21.0;
+  const double marginCm = 1.27; // Word "Narrow"
+  final double usableCm = pageWidthCm - 2 * marginCm; // 18.46 cm
+
+  final bool threeRows = decoded.length > 6;
+  final int cols = threeRows ? 4 : 3;
+  final int rows = threeRows ? 3 : 2;
+  final double rowHeightCm = threeRows ? 4.50 : 6.85;
+
+  final int canvasWidth = (usableCm * pxPerCm).round();
+  final int rowHeightPx = (rowHeightCm * pxPerCm).round();
+  final int canvasHeight = rowHeightPx * rows;
+
+  img.Image fitInside(img.Image source, int boxW, int boxH) {
+    final aspect = source.width / source.height;
+    var w = boxW;
+    var h = (boxW / aspect).round();
+    if (h > boxH) {
+      h = boxH;
+      w = (boxH * aspect).round();
+    }
+    w = w.clamp(1, boxW);
+    h = h.clamp(1, boxH);
+    if (w == source.width && h == source.height) return source;
+    return img.copyResize(
+      source,
+      width: w,
+      height: h,
+      interpolation: img.Interpolation.cubic,
+    );
+  }
+
+  final canvas = img.Image(width: canvasWidth, height: canvasHeight);
+  img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
+
+  final int occupiedRows = (decoded.length + cols - 1) ~/ cols;
+  final int lastRowCount = decoded.length - (occupiedRows - 1) * cols;
+  final int leftoverIndex = lastRowCount == 1 ? decoded.length - 1 : -1;
+
+  for (var i = 0; i < decoded.length; i++) {
+    final int row = i ~/ cols;
+    final int col = i % cols;
+    final bool isLeftover = i == leftoverIndex;
+
+    final int cellX = (col * usableCm / cols * pxPerCm).round();
+    final int cellW = col == cols - 1
+        ? canvasWidth - cellX
+        : ((col + 1) * usableCm / cols * pxPerCm).round() - cellX;
+
+    // A lone last photo takes exactly 2/3 of the row width and stays left-aligned.
+    final int boxW = isLeftover ? (usableCm * 2 / 3 * pxPerCm).round() : cellW;
+    final int boxX = isLeftover ? 0 : cellX;
+
+    final resized = fitInside(decoded[i], boxW, rowHeightPx);
+    // First photo hugs the left margin; last one hugs the right margin;
+    // middle photos are centred inside their column.
+    final int x = (col == 0 || isLeftover)
+        ? 0
+        : (col == cols - 1
+            ? canvasWidth - resized.width
+            : boxX + (boxW - resized.width) ~/ 2);
+    final int y = row * rowHeightPx + (rowHeightPx - resized.height) ~/ 2;
+
+    img.compositeImage(canvas, resized, dstX: x, dstY: y);
+  }
+
+  return base64Encode(img.encodePng(canvas));
+}
+
 Future<void> openPdf(BuildContext context, Inspection inspection) async {
   final store = StoreScope.of(context);
   final bytes = await buildPdf(inspection, store);
@@ -4345,6 +4432,7 @@ class _PdfPageState extends State<PdfPage> {
           child: PdfPreview(
             key: ValueKey(_rev),
             build: (_) async => _currentBytes,
+            initialPageFormat: PdfPageFormat.a4,
             canChangePageFormat: false,
             canChangeOrientation: false,
             canDebug: false,
@@ -4511,7 +4599,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   }
 
   Future<void> _generatePdf() async {
-    if (_evidence.points.every((p) => p.fotos.isEmpty)) {
+    if (_evidence.points.every((p) => p.fotos.isEmpty && !p.noActivity)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Belum ada foto untuk PDF')),
       );
@@ -4574,7 +4662,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
               subtitle: Text(
                 p.noActivity
                     ? 'TIDAK ADA KEGIATAN'
-                    : '${p.lokasi} · ${p.fotos.length}/9 foto',
+                    : '${p.lokasi} · ${p.fotos.length}/12 foto',
               ),
               trailing: Checkbox(
                 value: p.noActivity,
@@ -4667,7 +4755,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                           children: [
                             Expanded(
                               child: FilledButton.icon(
-                                onPressed: p.fotos.length >= 9
+                                onPressed: p.fotos.length >= 12
                                     ? null
                                     : () => _pickImages(index),
                                 icon: const Icon(Icons.add_a_photo, size: 16),
@@ -4677,7 +4765,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: p.fotos.length >= 9
+                                onPressed: p.fotos.length >= 12
                                     ? null
                                     : () => _pasteImage(index),
                                 icon: const Icon(Icons.content_paste, size: 16),
@@ -4704,7 +4792,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   Future<void> _addPhotoBytes(int pointIndex, Uint8List bytes) async {
     final point = _evidence.points[pointIndex];
-    if (point.noActivity || point.fotos.length >= 9 || bytes.isEmpty) return;
+    if (point.noActivity || point.fotos.length >= 12 || bytes.isEmpty) return;
     final hash = await ImageStorage.saveImage(base64Encode(bytes));
     setState(() {
       point.fotos.add(hash);
@@ -4713,7 +4801,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   }
 
   Future<void> _addPhotoFiles(int pointIndex, List<XFile> files) async {
-    final available = 9 - _evidence.points[pointIndex].fotos.length;
+    final available = 12 - _evidence.points[pointIndex].fotos.length;
     for (final file in files.take(available)) {
       final bytes = await file.readAsBytes();
       if (bytes.isNotEmpty) await _addPhotoBytes(pointIndex, bytes);
@@ -4843,6 +4931,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     // Title Page
     pdf.addPage(
       pw.Page(
+        pageFormat: PdfPageFormat.a4,
         build: (pw.Context context) => pw.Center(
           child: pw.Column(
             mainAxisSize: pw.MainAxisSize.min,
@@ -4873,8 +4962,8 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
           if (path != null) paths.add(path);
         }
         if (paths.isNotEmpty) {
-          // Same lossless path as Inspection: base64 PNG -> original bytes.
-          final gridBase64 = await combineImagesToGrid(paths);
+          // Lossless A4 grid: base64 PNG -> original bytes.
+          final gridBase64 = await buildSlaPhotoGrid(paths);
           if (gridBase64.isNotEmpty) {
             gridBytes = await ImageStorage.loadImage(gridBase64);
           }
@@ -4883,6 +4972,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
 
       pdf.addPage(
         pw.Page(
+          pageFormat: PdfPageFormat.a4,
           build: (pw.Context context) => pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -4908,6 +4998,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
                 pw.Center(
                   child: pw.Image(
                     pw.MemoryImage(gridBytes),
+                    width: PdfPageFormat.a4.width - 36 * 2,
                     fit: pw.BoxFit.contain,
                   ),
                 )
@@ -4944,15 +5035,6 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     }
   }
 
-  Future<void> _printPdf() async {
-    final bytes = _pdfBytes;
-    if (bytes == null) return;
-    await Printing.layoutPdf(
-      onLayout: (_) async => bytes,
-      name: 'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return MacScaffold(
@@ -4960,12 +5042,6 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       onSelected: (value) => _navigateMacMenu(context, value),
       title: 'Preview PDF Evidence SLA',
       actions: [
-        OutlinedButton.icon(
-          onPressed: _pdfBytes != null ? _printPdf : null,
-          icon: const Icon(Icons.print, size: 16),
-          label: const Text('Print'),
-        ),
-        const SizedBox(width: 8),
         OutlinedButton.icon(
           onPressed: _pdfBytes != null ? _savePdf : null,
           icon: const Icon(Icons.save_alt, size: 16),
@@ -4979,6 +5055,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
               data: macLightTheme(),
               child: PdfPreview(
                 build: (format) => _pdfBytes!,
+                initialPageFormat: PdfPageFormat.a4,
                 canChangePageFormat: false,
                 canChangeOrientation: false,
                 canDebug: false,

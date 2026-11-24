@@ -24,10 +24,11 @@
 - `AppStore.slaEvidences`, prefs key `slaEvidences`.
 - 11 judul point tetap; user hanya edit lokasi + foto + toggle "Tidak ada kegiatan".
 - Halaman: `SlaEvidenceListPage` → `SlaEvidenceFormPage` → `SlaPdfPage`.
-- Upload: file picker (`withData: true` + fallback `file.path`), paste (`Pasteboard.image`, `Ctrl/Cmd+V`), drag & drop (`DropTarget`). Helper tunggal `_addPhotoBytes()`, maks 9 foto/point.
-- PDF: 1 point = 1 halaman + halaman judul; nama `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` (auto-increment).
-- Toolbar preview: **Print** (`Printing.layoutPdf`) + **Simpan PDF**.
-- Aturan foto: lossless via `ImageStorage.loadImage(base64)` → `pw.MemoryImage` (sama seperti inspeksi), tanpa `encodeJpg`.
+- Upload: file picker (`withData: true` + fallback `file.path`), paste (`Pasteboard.image`, `Ctrl/Cmd+V`), drag & drop (`DropTarget`). Helper tunggal `_addPhotoBytes()`, maks 12 foto/point.
+- PDF: 1 point = 1 halaman A4 + halaman judul A4; nama `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` (auto-increment).
+- Grid SLA (`buildSlaPhotoGrid()`): ≤6 foto → 2×3 tinggi 6,85 cm; 7–12 → 3×4 tinggi 4,50 cm; margin narrow 1,27 cm; foto pertama/terakhir rapat margin; sisa satu foto 2/3 lebar baris.
+- Toolbar preview: **Simpan PDF** saja; Print dari tombol bawaan `PdfPreview` (`allowPrinting: true`).
+- Aturan foto: lossless via `ImageStorage.loadImage(base64)` → `pw.MemoryImage` (sama seperti inspeksi), tanpa `encodeJpg`; `pw.Image` wajib `width` eksplisit agar tidak terpotong.
 
 ## Core data model
 - `Inspection`: `sigX`, `sigY` (0–1), `sigW` (0.5–1.15), `sigLayoutVersion`, `sigAbsolute`, `sigPosV2`
