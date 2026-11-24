@@ -4,7 +4,7 @@
 `work/v0.5.0-sign` (v0.3.0-alpha)
 
 ## Recent commit
-`8424036` — `chore: bump version to v0.3.0-alpha+1, dark theme #232325, add tests`
+`pending` — `feat(pdf): adaptive photo grid, single render, and save PDF button`
 
 ## Tag
 `v0.3.0-alpha`

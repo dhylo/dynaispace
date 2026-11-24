@@ -3,11 +3,15 @@
 ## v0.3.0-alpha
 
 - Grid PDF adaptif: ukuran sel mengikuti foto terbesar, batas 900×675, gap 20/16.
-- Foto disimpan sebagai file hash-based di app storage (byte-for-byte).
+- Foto disimpan sebagai file hash-based di app storage (byte-for-byte dari sumber).
 - Render PDF: satu grid tunggal (bukan per-foto), muat semua foto 1 halaman A4.
 - `ImageStorage.saveImage()` return hash SHA256, bukan URI.
 - `flutter analyze` dan `flutter test` wajib sebelum commit.
 - Tambah test unit di `test/report_test.dart`, test PDF signing di `test/pdf_sign_test.dart`.
+- Tombol "Simpan PDF" di preview, nama format `INSPEKSI BUJP $UNIT $BULAN TAHUN`.
+- Auto-increment nama jika sudah ada (` 2`, ` 3`, ...).
+- Export nama file sanitasi karakter terlarang (Windows/Android).
+- File picker native (Windows/Android SAF), tidak perlu izin storage ekstra.
 
 ## v0.2.0-alpha
 

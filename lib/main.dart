@@ -349,6 +349,115 @@ class Pic {
   }
 }
 
+// ---- Evidence SLA Bulanan ----
+const _slaPointTitles = <String>[
+  'PELAKSANAAN KEGIATAN PENGAMANAN (PATROL CHECK)',
+  'PENGAMANAN KEGIATAN KHUSUS AREA PLN',
+  'PENGAMANAN KEGIATAN KHUSUS DILUAR AREA PLN',
+  'KEGIATAN VERIFIKASI BUKU TAMU LOBBY',
+  'KEGIATAN VERIFIKASI BUKU TAMU (PELAYANAN)',
+  'BERITA ACARA FORCE MAJURE',
+  'LAPORAN KENDARAAN KELUAR MASUK',
+  'SIMULASI TANGGAP DARURAT',
+  'KEBUGARAN / BINJAS',
+  'PEMERIKSAAN INSTALASI DAN PINTU',
+  'PENGAWASAN & PEMANTAUAN CCTV',
+];
+
+const _slaDefaultLocation = 'UP3 PINRANG & ULP TERSEBAR';
+
+class SlaPoint {
+  final String judul;
+  String lokasi;
+  List<String> fotos;
+  bool noActivity;
+
+  SlaPoint({
+    required this.judul,
+    String lokasi = _slaDefaultLocation,
+    List<String>? fotos,
+    this.noActivity = false,
+  }) : lokasi = _clean(lokasi),
+       fotos = List<String>.from(fotos ?? const []);
+
+  Map<String, dynamic> toJson() => {
+    'judul': judul,
+    'lokasi': lokasi,
+    'fotos': fotos,
+    'noActivity': noActivity,
+  };
+
+  factory SlaPoint.fromJson(Map<String, dynamic> json) {
+    return SlaPoint(
+      judul: (json['judul'] ?? '') as String,
+      lokasi: (json['lokasi'] ?? _slaDefaultLocation) as String,
+      fotos: (json['fotos'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      noActivity: (json['noActivity'] ?? false) as bool,
+    );
+  }
+}
+
+class SlaEvidence {
+  String id;
+  DateTime bulan;
+  String lokasi;
+  List<SlaPoint> points;
+  DateTime updatedAt;
+  bool isFinalized;
+
+  SlaEvidence({
+    required this.id,
+    DateTime? bulan,
+    String lokasi = _slaDefaultLocation,
+    List<SlaPoint>? points,
+    DateTime? updatedAt,
+    this.isFinalized = false,
+  }) : bulan = bulan ?? DateTime(DateTime.now().year, DateTime.now().month),
+       lokasi = _clean(lokasi),
+       points = points ?? defaultSlaPoints(),
+       updatedAt = updatedAt ?? DateTime.now();
+
+  static List<SlaPoint> defaultSlaPoints() =>
+      _slaPointTitles.map((t) => SlaPoint(judul: t)).toList();
+
+  String get bulanLabel {
+    final formatter = DateFormat('MMMM yyyy', 'id_ID');
+    return formatter.format(bulan);
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'bulan': bulan.toIso8601String(),
+    'lokasi': lokasi,
+    'points': points.map((e) => e.toJson()).toList(),
+    'updatedAt': updatedAt.toIso8601String(),
+    'isFinalized': isFinalized,
+  };
+
+  factory SlaEvidence.fromJson(Map<String, dynamic> json) {
+    final rawPoints = json['points'] as List<dynamic>?;
+    final points = rawPoints != null
+        ? rawPoints
+            .map((e) => SlaPoint.fromJson(Map<String, dynamic>.from(e)))
+            .toList()
+        : SlaEvidence.defaultSlaPoints();
+    return SlaEvidence(
+      id: json['id'] as String,
+      bulan: DateTime.tryParse(json['bulan'] as String? ?? '') ??
+          DateTime(DateTime.now().year, DateTime.now().month),
+      lokasi: (json['lokasi'] ?? _slaDefaultLocation) as String,
+      points: points.length == 11 ? points : SlaEvidence.defaultSlaPoints(),
+      updatedAt:
+          DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
+          DateTime.now(),
+      isFinalized: (json['isFinalized'] ?? false) as bool,
+    );
+  }
+}
+
 class Finding {
   String text;
   String? picId;
@@ -476,6 +585,7 @@ class AppStore extends ChangeNotifier {
   List<Staff> staff = [];
   List<Pic> pics = [];
   List<Inspection> inspections = [];
+  List<SlaEvidence> slaEvidences = [];
   String companyName = 'PT. TAMESTI PALIKSSA SEJAHTERA';
   ThemeMode themeMode = ThemeMode.system;
 
@@ -487,6 +597,7 @@ class AppStore extends ChangeNotifier {
     final staffData = prefs.getString('staff');
     final picData = prefs.getString('pics');
     final inspectionData = prefs.getString('inspections');
+    final slaData = prefs.getString('slaEvidences');
 
     if (unitData != null) {
       final rawUnits = jsonDecode(unitData) as List<dynamic>;
