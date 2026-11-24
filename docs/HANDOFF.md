@@ -1,20 +1,25 @@
 # HANDOFF
 
 ## Current branch
-`work/v0.5.0-sign` (v0.3.0-alpha)
+`work/v0.5.0-sign` (v0.4.0-alpha pending)
 
 ## Recent commit
-`pending` — `feat(pdf): adaptive photo grid, single render, and save PDF button`
+`feat(sla): evidence SLA bulanan, 3-mode photo upload, print PDF (v0.4.0-alpha)` (v0.4.0-alpha)
 
 ## Tag
-`v0.3.0-alpha`
+`v0.3.0-alpha` → `v0.4.0-alpha` (pending tag)
 
 ## Status
 - ✅ Merge `work/sig-editor-fix` → `main` done
 - ✅ `sigLayoutVersion = 9` (reset data lama ke default aman)
 - ✅ `_sigDefaultScale = 0.75`
 - ✅ Garis bantu editor menunjukkan area drag penuh (33 pt up)
-- ✅ `flutter analyze`: No issues
+- ✅ Evidence SLA Bulanan: model terpisah, 11 point tetap, PDF 12 halaman
+- ✅ Upload foto: picker + paste (Ctrl/Cmd+V) + drag & drop, maks 9/point
+- ✅ Print di toolbar preview PDF SLA; render foto lossless seperti inspeksi
+- ✅ `flutter analyze`: 0 error (13 info lama)
+- ✅ `flutter build apk --debug`: success
+- ⏳ Test manual UI: upload → preview → print → save
 
 ## File changes (v0.1.1-alpha)
 - `lib/main.dart`: `_loadSavedSigPosition()`, drag delta poin, `_cacheSignature()` sebelum `setState`

@@ -230,6 +230,11 @@ void _navigateMacMenu(BuildContext context, String value) {
       MaterialPageRoute(builder: (_) => const InspectionListPage()),
       (route) => route.isFirst,
     );
+  } else if (value == 'Evidence SLA Bulanan') {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const SlaEvidenceListPage()),
+      (route) => route.isFirst,
+    );
   } else if (value == 'Pengaturan Master') {
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const MasterPage()),
@@ -637,6 +642,11 @@ class AppStore extends ChangeNotifier {
           .map((item) => Inspection.fromJson(Map<String, dynamic>.from(item)))
           .toList();
     }
+    if (slaData != null) {
+      slaEvidences = (jsonDecode(slaData) as List<dynamic>)
+          .map((item) => SlaEvidence.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    }
     companyName = prefs.getString('companyName') ?? companyName;
     themeMode = switch (prefs.getString('themeMode')) {
       'light' => ThemeMode.light,
@@ -709,6 +719,10 @@ class AppStore extends ChangeNotifier {
     await prefs.setString(
       'inspections',
       jsonEncode(inspections.map((e) => e.toJson()).toList()),
+    );
+    await prefs.setString(
+      'slaEvidences',
+      jsonEncode(slaEvidences.map((e) => e.toJson()).toList()),
     );
     await prefs.setString('companyName', companyName);
     notifyListeners();
@@ -802,7 +816,12 @@ class HomePage extends StatelessWidget {
         false,
         null,
       ),
-      _MenuItem('Evidence SLA Bulanan', Icons.photo_library, false, null),
+      _MenuItem('Evidence SLA Bulanan', Icons.photo_library, true, () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SlaEvidenceListPage()),
+        );
+      }),
       _MenuItem('Evaluasi Bulanan', Icons.assessment, false, null),
       _MenuItem('Pengaturan Master', Icons.settings, true, () {
         Navigator.push(
@@ -4334,6 +4353,639 @@ class _PdfPageState extends State<PdfPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+// --- Halaman Evidence SLA ---
+
+class SlaEvidenceListPage extends StatefulWidget {
+  const SlaEvidenceListPage({super.key});
+
+  @override
+  State<SlaEvidenceListPage> createState() => _SlaEvidenceListPageState();
+}
+
+class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final evidences = store.slaEvidences.toList()
+      ..sort((a, b) => b.bulan.compareTo(a.bulan));
+
+    return MacScaffold(
+      selected: 'Evidence SLA Bulanan',
+      onSelected: (value) => _navigateMacMenu(context, value),
+      title: 'Evidence SLA',
+      subtitle: 'Daftar Laporan',
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.add),
+          tooltip: 'Tambah Evidence',
+          onPressed: () {
+            final newEv = SlaEvidence(
+              id: DateTime.now().millisecondsSinceEpoch.toString(),
+            );
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => SlaEvidenceFormPage(data: newEv),
+              ),
+            ).then((_) => setState(() {}));
+          },
+        ),
+      ],
+      body: evidences.isEmpty
+          ? const Center(child: Text('Belum ada laporan Evidence SLA.'))
+          : ListView.builder(
+              itemCount: evidences.length,
+              itemBuilder: (_, index) {
+                final ev = evidences[index];
+                return ListTile(
+                  title: Text(
+                    'EVIDENCE SLA ${ev.bulanLabel.toUpperCase()}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(ev.lokasi),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => SlaEvidenceFormPage(data: ev),
+                            ),
+                          ).then((_) => setState(() {}));
+                        },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        onPressed: () async {
+                          final confirm = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('Hapus Evidence?'),
+                              content: Text(
+                                'Hapus laporan ${ev.bulanLabel}?',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Batal'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Hapus'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirm == true) {
+                            store.slaEvidences.removeWhere((e) => e.id == ev.id);
+                            await store.saveAll();
+                            setState(() {});
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SlaEvidenceFormPage(data: ev),
+                      ),
+                    ).then((_) => setState(() {}));
+                  },
+                );
+              },
+            ),
+    );
+  }
+}
+
+class SlaEvidenceFormPage extends StatefulWidget {
+  final SlaEvidence? data;
+  const SlaEvidenceFormPage({this.data, super.key});
+
+  @override
+  State<SlaEvidenceFormPage> createState() => _SlaEvidenceFormPageState();
+}
+
+class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
+  late SlaEvidence _evidence;
+  late DateTime _selectedMonth;
+  final _locController = TextEditingController();
+  final _dirty = ValueNotifier(false);
+  int? _activePointIndex;
+  int? _draggingPointIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _selectedMonth = widget.data?.bulan ?? DateTime(now.year, now.month, 1);
+    _evidence = widget.data ?? SlaEvidence(id: now.millisecondsSinceEpoch.toString(), bulan: _selectedMonth);
+    _locController.text = _evidence.lokasi;
+  }
+
+  void _markDirty() => _dirty.value = true;
+
+  Future<void> _save() async {
+    if (_locController.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lokasi diperlukan')),
+      );
+      return;
+    }
+    _evidence.lokasi = _locController.text.trim();
+    final store = StoreScope.of(context);
+    if (!store.slaEvidences.any((e) => e.id == _evidence.id)) {
+      store.slaEvidences.add(_evidence);
+    }
+    await store.saveAll();
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  Future<void> _generatePdf() async {
+    if (_evidence.points.every((p) => p.fotos.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Belum ada foto untuk PDF')),
+      );
+      return;
+    }
+    final done = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SlaPdfPage(data: _evidence),
+      ),
+    );
+    if (done == true && mounted) Navigator.pop(context, true);
+  }
+
+  Future<void> _selectMonth() async {
+    final picked = await showDatePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+      initialDate: _selectedMonth,
+    );
+    if (picked != null) {
+      setState(() {
+        _selectedMonth = DateTime(picked.year, picked.month, 1);
+        _evidence.bulan = _selectedMonth;
+        _markDirty();
+      });
+    }
+  }
+
+  Widget _buildPointCard(int index) {
+    final p = _evidence.points[index];
+    final isDragging = _draggingPointIndex == index;
+
+    return DropTarget(
+      onDragEntered: (_) {
+        _activePointIndex = index;
+        setState(() => _draggingPointIndex = index);
+      },
+      onDragExited: (_) => setState(() {
+        if (_draggingPointIndex == index) _draggingPointIndex = null;
+      }),
+      onDragDone: (detail) {
+        setState(() => _draggingPointIndex = null);
+        if (detail.files.isNotEmpty && !p.noActivity) {
+          _addPhotoFiles(index, detail.files);
+        }
+      },
+      child: GestureDetector(
+        onTap: () => _activePointIndex = index,
+        child: Container(
+          color: isDragging ? navy.withValues(alpha: 0.08) : Colors.transparent,
+          child: Card(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: ExpansionTile(
+              title: Text(
+                'POINT ${index + 1} : ${p.judul}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                p.noActivity
+                    ? 'TIDAK ADA KEGIATAN'
+                    : '${p.lokasi} · ${p.fotos.length}/9 foto',
+              ),
+              trailing: Checkbox(
+                value: p.noActivity,
+                onChanged: (v) {
+                  _activePointIndex = index;
+                  setState(() {
+                    p.noActivity = v ?? false;
+                    _markDirty();
+                  });
+                },
+              ),
+              children: [
+                if (!p.noActivity)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        TextField(
+                          controller: TextEditingController(text: p.lokasi),
+                          onChanged: (v) {
+                            _activePointIndex = index;
+                            p.lokasi = v;
+                            _markDirty();
+                          },
+                          decoration: const InputDecoration(
+                            labelText: 'Lokasi',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        if (p.fotos.isNotEmpty)
+                          SizedBox(
+                            height: 120,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: p.fotos.length,
+                              itemBuilder: (ctx, i) {
+                                final hash = p.fotos[i];
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: Stack(
+                                    children: [
+                                      FutureBuilder<Uint8List?>(
+                                        future: ImageStorage.loadImage(hash),
+                                        builder: (context, snap) {
+                                          if (snap.hasData && snap.data != null) {
+                                            return ClipRRect(
+                                              borderRadius: BorderRadius.circular(8),
+                                              child: Image.memory(
+                                                snap.data!,
+                                                width: 100,
+                                                height: 100,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            );
+                                          }
+                                          return Container(
+                                            width: 100,
+                                            height: 100,
+                                            decoration: BoxDecoration(
+                                              color: Colors.grey[800],
+                                              borderRadius: BorderRadius.circular(8),
+                                            ),
+                                            child: const Icon(Icons.photo),
+                                          );
+                                        },
+                                      ),
+                                      Positioned(
+                                        right: 0,
+                                        top: 0,
+                                        child: IconButton(
+                                          icon: const Icon(Icons.remove_circle, color: Colors.red),
+                                          onPressed: () {
+                                            setState(() {
+                                              p.fotos.removeAt(i);
+                                              _markDirty();
+                                            });
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton.icon(
+                                onPressed: p.fotos.length >= 9
+                                    ? null
+                                    : () => _pickImages(index),
+                                icon: const Icon(Icons.add_a_photo, size: 16),
+                                label: const Text('Upload Foto'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: p.fotos.length >= 9
+                                    ? null
+                                    : () => _pasteImage(index),
+                                icon: const Icon(Icons.content_paste, size: 16),
+                                label: const Text('Paste (Ctrl+V)'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: Text('TIDAK ADA KEGIATAN', style: TextStyle(color: Colors.red)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _addPhotoBytes(int pointIndex, Uint8List bytes) async {
+    final point = _evidence.points[pointIndex];
+    if (point.noActivity || point.fotos.length >= 9 || bytes.isEmpty) return;
+    final hash = await ImageStorage.saveImage(base64Encode(bytes));
+    setState(() {
+      point.fotos.add(hash);
+      _markDirty();
+    });
+  }
+
+  Future<void> _addPhotoFiles(int pointIndex, List<XFile> files) async {
+    final available = 9 - _evidence.points[pointIndex].fotos.length;
+    for (final file in files.take(available)) {
+      final bytes = await file.readAsBytes();
+      if (bytes.isNotEmpty) await _addPhotoBytes(pointIndex, bytes);
+    }
+  }
+
+  Future<void> _pickImages(int pointIndex) async {
+    _activePointIndex = pointIndex;
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      allowMultiple: true,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+
+    for (final file in result.files) {
+      Uint8List? bytes = file.bytes;
+      if (bytes == null && file.path != null) {
+        // Desktop file picker can return a path without inline bytes.
+        try {
+          bytes = await File(file.path!).readAsBytes();
+        } catch (_) {}
+      }
+      if (bytes != null) await _addPhotoBytes(pointIndex, bytes);
+    }
+  }
+
+  Future<void> _pasteImage(int pointIndex) async {
+    _activePointIndex = pointIndex;
+    final bytes = await Pasteboard.image;
+    if (bytes != null && bytes.isNotEmpty) {
+      await _addPhotoBytes(pointIndex, bytes);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+            () => _pasteImage(_activePointIndex ?? 0),
+        const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
+            () => _pasteImage(_activePointIndex ?? 0),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            title: const Text('Evidence SLA'),
+        actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: _dirty,
+            builder: (ctx, dirty, _) => IconButton(
+              icon: const Icon(Icons.save),
+              onPressed: dirty ? _save : null,
+              tooltip: 'Simpan',
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf),
+            onPressed: _generatePdf,
+            tooltip: 'Preview PDF',
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _locController,
+                    decoration: const InputDecoration(
+                      labelText: 'Lokasi Umum',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (_) => _markDirty(),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                TextButton.icon(
+                  onPressed: _selectMonth,
+                  icon: const Icon(Icons.calendar_month),
+                  label: Text(_evidence.bulanLabel),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _evidence.points.length,
+              itemBuilder: (ctx, i) => _buildPointCard(i),
+            ),
+          ),
+        ],
+      ),
+        ),
+      ),
+    );
+  }
+}
+
+class SlaPdfPage extends StatefulWidget {
+  final SlaEvidence data;
+  const SlaPdfPage({required this.data, super.key});
+
+  @override
+  State<SlaPdfPage> createState() => _SlaPdfPageState();
+}
+
+class _SlaPdfPageState extends State<SlaPdfPage> {
+  Uint8List? _pdfBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    _renderPdf();
+  }
+
+  Future<void> _renderPdf() async {
+    final pdf = pw.Document();
+    final font = await PdfGoogleFonts.interRegular();
+    final bold = await PdfGoogleFonts.interBold();
+
+    // Title Page
+    pdf.addPage(
+      pw.Page(
+        build: (pw.Context context) => pw.Center(
+          child: pw.Column(
+            mainAxisSize: pw.MainAxisSize.min,
+            children: [
+              pw.Text(
+                'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
+                style: pw.TextStyle(font: bold, fontSize: 24),
+              ),
+              pw.SizedBox(height: 20),
+              pw.Text(
+                'LOKASI: ${widget.data.lokasi.toUpperCase()}',
+                style: pw.TextStyle(font: font, fontSize: 16),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // Points Pages
+    for (var i = 0; i < widget.data.points.length; i++) {
+      final p = widget.data.points[i];
+      Uint8List? gridBytes;
+      if (!p.noActivity && p.fotos.isNotEmpty) {
+        final paths = <String>[];
+        for (final hash in p.fotos) {
+          final path = await ImageStorage.loadImageFilename(hash);
+          if (path != null) paths.add(path);
+        }
+        if (paths.isNotEmpty) {
+          // Same lossless path as Inspection: base64 PNG -> original bytes.
+          final gridBase64 = await combineImagesToGrid(paths);
+          if (gridBase64.isNotEmpty) {
+            gridBytes = await ImageStorage.loadImage(gridBase64);
+          }
+        }
+      }
+
+      pdf.addPage(
+        pw.Page(
+          build: (pw.Context context) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                'POINT ${i + 1} : ${p.judul}',
+                style: pw.TextStyle(font: bold, fontSize: 14),
+              ),
+              pw.SizedBox(height: 8),
+              pw.Text('LOKASI: ${p.lokasi.toUpperCase()}', style: pw.TextStyle(font: font, fontSize: 10)),
+              pw.SizedBox(height: 20),
+              if (p.noActivity)
+                pw.Center(
+                  child: pw.Container(
+                    padding: const pw.EdgeInsets.all(20),
+                    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.red, width: 2)),
+                    child: pw.Text(
+                      'TIDAK ADA KEGIATAN',
+                      style: pw.TextStyle(font: bold, fontSize: 20, color: PdfColors.red),
+                    ),
+                  ),
+                )
+              else if (gridBytes != null)
+                pw.Center(
+                  child: pw.Image(
+                    pw.MemoryImage(gridBytes),
+                    fit: pw.BoxFit.contain,
+                  ),
+                )
+              else
+                pw.Center(
+                  child: pw.Text('BELUM ADA FOTO', style: pw.TextStyle(font: font, color: PdfColors.grey)),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final bytes = await pdf.save();
+    if (mounted) setState(() => _pdfBytes = bytes);
+  }
+
+  Future<void> _savePdf() async {
+    if (_pdfBytes == null) return;
+    final baseName = 'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}';
+    var fileName = '$baseName.pdf';
+    var counter = 2;
+    final dir = await ImageStorage._localPath;
+    while (await File(p.join(dir, fileName)).exists()) {
+      fileName = '$baseName $counter.pdf';
+      counter++;
+    }
+    final file = File(p.join(dir, fileName));
+    await file.writeAsBytes(_pdfBytes!);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('PDF tersimpan: $fileName')),
+      );
+    }
+  }
+
+  Future<void> _printPdf() async {
+    final bytes = _pdfBytes;
+    if (bytes == null) return;
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: 'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MacScaffold(
+      selected: 'Evidence SLA Bulanan',
+      onSelected: (value) => _navigateMacMenu(context, value),
+      title: 'Preview PDF Evidence SLA',
+      actions: [
+        OutlinedButton.icon(
+          onPressed: _pdfBytes != null ? _printPdf : null,
+          icon: const Icon(Icons.print, size: 16),
+          label: const Text('Print'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: _pdfBytes != null ? _savePdf : null,
+          icon: const Icon(Icons.save_alt, size: 16),
+          label: const Text('Simpan PDF'),
+        ),
+        const SizedBox(width: 16),
+      ],
+      body: _pdfBytes == null
+          ? const Center(child: CircularProgressIndicator())
+          : Theme(
+              data: macLightTheme(),
+              child: PdfPreview(
+                build: (format) => _pdfBytes!,
+                canChangePageFormat: false,
+                canChangeOrientation: false,
+                canDebug: false,
+                allowPrinting: true,
+                allowSharing: true,
+              ),
+            ),
     );
   }
 }

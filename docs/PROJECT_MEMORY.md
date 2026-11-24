@@ -6,16 +6,28 @@
 - Dependencies: `pdf ^3.11.3`, `printing ^5.14.2`, `image ^4.2.0`
 - Remote: `https://github.com/dhylo/LAPORAN-KEGIATAN.git`
 - Branch: `main` (current: `work/v0.5.0-sign`)
-- Commit: `8424036` (v0.3.0-alpha+1)
-- Tag: `v0.3.0-alpha`
+- Commit: `feat(sla): evidence SLA bulanan, 3-mode photo upload, print PDF (v0.4.0-alpha)`
+- Tag: `v0.4.0-alpha` (pending tag)
 
 ## File structure
-- `lib/main.dart` (2563 lines): single-file app dengan all logic
-- `pubspec.yaml`: versi alpha (`0.3.0-alpha+1`)
+- `lib/main.dart`: single-file app dengan all logic (Inspeksi + Evidence SLA)
+- `pubspec.yaml`: versi alpha (`0.4.0-alpha+1`), `file_picker ^10.3.0`
+- `android/app/build.gradle.kts`: `compileSdk = 36`
 - `CHANGELOG.md`: log rilis alpha
 - `docs/`: memori proyek
-- `OUTPUT CONTOH INSPEKSI BULANAN.pdf`: contoh output referensi
+- `OUTPUT CONTOH INSPEKSI BULANAN.pdf`: contoh output referensi inspeksi
+- `OUTPUT CONTOH EVIDENCE SLA.pdf`: contoh output referensi Evidence SLA
 - `devtools_options.yaml`: config tooling (committed)
+
+## Evidence SLA Bulanan (v0.4.0-alpha)
+- Model: `SlaEvidence` (`id`, `bulan`, `lokasi`, `List<SlaPoint> points`) → `SlaPoint` (`judul`, `lokasi`, `fotos`, `noActivity`).
+- `AppStore.slaEvidences`, prefs key `slaEvidences`.
+- 11 judul point tetap; user hanya edit lokasi + foto + toggle "Tidak ada kegiatan".
+- Halaman: `SlaEvidenceListPage` → `SlaEvidenceFormPage` → `SlaPdfPage`.
+- Upload: file picker (`withData: true` + fallback `file.path`), paste (`Pasteboard.image`, `Ctrl/Cmd+V`), drag & drop (`DropTarget`). Helper tunggal `_addPhotoBytes()`, maks 9 foto/point.
+- PDF: 1 point = 1 halaman + halaman judul; nama `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` (auto-increment).
+- Toolbar preview: **Print** (`Printing.layoutPdf`) + **Simpan PDF**.
+- Aturan foto: lossless via `ImageStorage.loadImage(base64)` → `pw.MemoryImage` (sama seperti inspeksi), tanpa `encodeJpg`.
 
 ## Core data model
 - `Inspection`: `sigX`, `sigY` (0–1), `sigW` (0.5–1.15), `sigLayoutVersion`, `sigAbsolute`, `sigPosV2`

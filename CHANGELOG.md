@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.0-alpha
+
+- Fitur baru: **Evidence SLA Bulanan** — laporan 11 point tetap, satu point per halaman PDF + halaman judul.
+- Data model terpisah: `SlaEvidence` → `SlaPoint` (11 judul tetap), disimpan di `AppStore.slaEvidences` (prefs key `slaEvidences`).
+- Form Evidence SLA: edit lokasi, bulan, toggle "Tidak ada kegiatan", dan foto per point (maks. 9 foto/point).
+- Upload foto 3 mode: **file picker** (`withData: true` + fallback baca dari `path` saat `bytes == null` di desktop), **paste** (`Ctrl/Cmd+V` via `Pasteboard.image`), dan **drag & drop** (`DropTarget` per point dengan highlight).
+- Preview PDF SLA: toolbar macOS dengan tombol **Print** (`Printing.layoutPdf`) dan **Simpan PDF**.
+- Nama file PDF: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` dengan auto-increment jika sudah ada.
+- Foto di PDF dirender lossless via `ImageStorage.loadImage(base64)` → `pw.MemoryImage`, identik dengan alur inspeksi (tanpa kompresi JPEG).
+- Perbaikan build Android: `compileSdk = 36`, `file_picker ^10.3.0`, AGP 9.0 deprecated API cleanup.
+
 ## v0.3.0-alpha+1
 
 - PDF: render grid tunggal (bukan per-foto), muat semua foto 1 halaman A4.

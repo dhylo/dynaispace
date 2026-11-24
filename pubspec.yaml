@@ -1,7 +1,7 @@
 name: lapbulterbul
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.3.0-alpha+1
+version: 0.4.0-alpha+1
 
 environment:
   sdk: ^3.13.3
@@ -10,7 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   shared_preferences: ^2.5.3
-  file_picker: ^8.3.7
+  file_picker: ^10.3.0
   desktop_drop: 0.8.4
   cross_file: ^0.3.4+2
   pasteboard: ^0.6.0

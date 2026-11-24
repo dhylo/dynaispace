@@ -20,13 +20,9 @@ subprojects {
 }
 
 subprojects {
-    if (name in setOf("file_picker", "flutter_plugin_android_lifecycle")) {
-        project.plugins.withId("com.android.library") {
-            val android = project.extensions.getByType(com.android.build.gradle.LibraryExtension::class.java)
-            android.buildTypes.configureEach {
-                it.isCheckDebugAarMetadata = false
-            }
-        }
+    project.plugins.withId("com.android.library") {
+        val android = project.extensions.getByType(com.android.build.api.dsl.LibraryExtension::class.java)
+        android.compileSdk = 36
     }
 }
 

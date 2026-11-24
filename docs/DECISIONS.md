@@ -1,5 +1,18 @@
 # DECISIONS
 
+## v0.4.0-alpha
+
+- Evidence SLA Bulanan memakai model terpisah (`SlaEvidence` → `SlaPoint`), bukan `Inspection`, agar 11 judul point bersifat tetap.
+- Judul point tidak bisa diubah user; yang bisa diedit: lokasi, bulan, status "Tidak ada kegiatan", dan foto.
+- Toggle "Tidak ada kegiatan" memakai checkbox manual (bukan deteksi otomatis dari foto kosong).
+- PDF SLA: 1 point = 1 halaman A4, total 11 halaman + 1 halaman judul.
+- Foto per point dibatasi 9 (konsisten dengan `combineImagesToGrid` yang maksimal 9 foto).
+- Upload foto tersedia lewat 3 jalur yang semuanya masuk ke helper `_addPhotoBytes()`: file picker, paste (`Pasteboard.image` + `Ctrl/Cmd+V`), drag & drop (`DropTarget`).
+- `FilePicker.platform.pickFiles()` wajib `withData: true`; tetap ada fallback baca `File(file.path!)` karena desktop bisa mengembalikan `bytes == null`.
+- Foto PDF harus lossless: `combineImagesToGrid()` menghasilkan base64 PNG lalu `ImageStorage.loadImage()` → byte asli → `pw.MemoryImage`. Dilarang `.codeUnits` atau `encodeJpg`.
+- Print hanya tersedia di halaman preview PDF (toolbar), bukan menu Beranda.
+- Nama file PDF SLA: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf`, auto-increment ` 2`, ` 3`, ...
+
 ## v0.3.0-alpha
 
 - Grid PDF adaptif: ukuran sel mengikuti foto terbesar, batas 900×675, gap 20/16.
