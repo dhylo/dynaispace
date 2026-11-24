@@ -54,7 +54,7 @@ ThemeData _macTheme({
     onSurface: text,
     surfaceContainerHighest: brightness == Brightness.light
         ? const Color(0xFFF2F2F4)
-        : const Color(0xFF343436),
+        : const Color(0xFF232325),
     onSurfaceVariant: secondary,
     outline: separator,
     outlineVariant: separator,

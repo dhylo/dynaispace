@@ -6,12 +6,12 @@
 - Dependencies: `pdf ^3.11.3`, `printing ^5.14.2`, `image ^4.2.0`
 - Remote: `https://github.com/dhylo/LAPORAN-KEGIATAN.git`
 - Branch: `main` (current: `work/sig-editor-fix`)
-- Commit: `pending` (v0.2.0-alpha)
-- Tag: `v0.2.0-alpha`
+- Commit: `pending` (v0.3.0-alpha)
+- Tag: `v0.3.0-alpha`
 
 ## File structure
 - `lib/main.dart` (2563 lines): single-file app dengan all logic
-- `pubspec.yaml`: versi alpha (`0.1.1-alpha+1`)
+- `pubspec.yaml`: versi alpha (`0.3.0-alpha+1`)
 - `CHANGELOG.md`: log rilis alpha
 - `docs/`: memori proyek
 - `OUTPUT CONTOH INSPEKSI BULANAN.pdf`: contoh output referensi

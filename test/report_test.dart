@@ -1,0 +1,104 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lapbulterbul/main.dart';
+
+void main() {
+  Inspection buildInspection({
+    required String id,
+    required bool isFinalized,
+    required DateTime updatedAt,
+    List<String>? images,
+    String compositeImage = '',
+  }) {
+    return Inspection(
+      id: id,
+      date: DateTime(2026, 1, 15),
+      unitId: 'u1',
+      isFinalized: isFinalized,
+      findings: const [],
+      images: images ?? const [],
+      compositeImage: compositeImage,
+      updatedAt: updatedAt,
+    );
+  }
+
+  group('Inspection JSON', () {
+    test('round trip preserves images and updatedAt', () {
+      final original = buildInspection(
+        id: '1',
+        isFinalized: false,
+        updatedAt: DateTime(2026, 1, 15, 10, 30),
+        images: const ['file://C:/images/a.png'],
+        compositeImage: 'legacy-grid',
+      );
+
+      final decoded = Inspection.fromJson(jsonDecode(jsonEncode(original.toJson())));
+
+      expect(decoded.id, '1');
+      expect(decoded.images, ['file://C:/images/a.png']);
+      expect(decoded.compositeImage, 'legacy-grid');
+      expect(decoded.updatedAt, DateTime(2026, 1, 15, 10, 30));
+      expect(decoded.isFinalized, isFalse);
+    });
+
+    test('finalized sets isFinalized to true', () {
+      final decoded = Inspection.fromJson(
+        buildInspection(
+          id: '2',
+          isFinalized: true,
+          updatedAt: DateTime(2026, 1, 16),
+        ).toJson(),
+      );
+      expect(decoded.isFinalized, isTrue);
+    });
+
+    test('legacy report without updatedAt defaults to isFinalized=false and old timestamp', () {
+      final legacy = {
+        'id': 'old',
+        'date': '2025-12-01T00:00:00.000',
+        'unitId': 'u1',
+        'findings': [],
+        'compositeImage': 'legacy-grid',
+      };
+      final decoded = Inspection.fromJson(legacy);
+      expect(decoded.isFinalized, isFalse);
+      expect(decoded.images, isEmpty);
+      expect(decoded.compositeImage, 'legacy-grid');
+    });
+  });
+
+  group('Draft ordering', () {
+    test('DRAFT (isFinalized=false) first, newest updatedAt first within same status', () {
+      final list = [
+        buildInspection(
+          id: 'final-new',
+          isFinalized: true,
+          updatedAt: DateTime(2026, 1, 20),
+        ),
+        buildInspection(
+          id: 'draft-old',
+          isFinalized: false,
+          updatedAt: DateTime(2026, 1, 10),
+        ),
+        buildInspection(
+          id: 'final-old',
+          isFinalized: true,
+          updatedAt: DateTime(2026, 1, 19),
+        ),
+        buildInspection(
+          id: 'draft-new',
+          isFinalized: false,
+          updatedAt: DateTime(2026, 1, 18),
+        ),
+      ];
+
+      list.sort(compareInspectionsForList);
+
+      expect(
+        list.map((item) => item.id).toList(),
+        ['draft-new', 'draft-old', 'final-new', 'final-old'],
+      );
+    });
+  });
+}
