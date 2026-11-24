@@ -1,5 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
+
 import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/gestures.dart';
 import 'package:file_picker/file_picker.dart';
@@ -19,8 +23,10 @@ import 'package:pasteboard/pasteboard.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import 'ui/mac_theme.dart';
+import 'ui/mac_tokens.dart';
 import 'ui/mac_widgets.dart';
 import 'signing.dart';
+
 
 const navy = Color(0xFF12345B);
 const blue = Color(0xFF1D70B8);
@@ -67,18 +73,88 @@ double _signatureSlotLeft() {
   return rightColLeft + (rightColW - _pdfSigSlotW) / 2;
 }
 
-
-
+const _seedUnitData = <List<String>>[
+  ['Kantor UID', 'UID SULSELRABAR'],
+  ['Gudang Hertasning', 'UID SULSELRABAR'],
+  ['Gudang Sungguminasa', 'UID SULSELRABAR'],
+  ['Kantor SPI', 'UID SULSELRABAR'],
+  ['Mess Bontoramba', 'UID SULSELRABAR'],
+  ['Rujab UID', 'UID SULSELRABAR'],
+  ['Kantor UP3 Bulukumba', 'UP3 BULUKUMBA'],
+  ['Gudang/Rujab UP3 Bulukumba', 'UP3 BULUKUMBA'],
+  ['Jampea (PLTD Kembang Ragi)', 'UP3 BULUKUMBA'],
+  ['ULP Selayar', 'UP3 BULUKUMBA'],
+  ['ULP Bantaeng', 'UP3 BULUKUMBA'],
+  ['ULP Jeneponto', 'UP3 BULUKUMBA'],
+  ['ULP Kalumpang', 'UP3 BULUKUMBA'],
+  ['ULP Panrita Lopi', 'UP3 BULUKUMBA'],
+  ['ULP Sinjai', 'UP3 BULUKUMBA'],
+  ['ULP Tanete', 'UP3 BULUKUMBA'],
+  ['Kantor UP3 Makassar Selatan', 'UP3 MAKASSAR SELATAN'],
+  ['Rujab UP3 Makassar Selatan', 'UP3 MAKASSAR SELATAN'],
+  ['ULP Panakkukang', 'UP3 MAKASSAR SELATAN'],
+  ['ULP Kalebajeng', 'UP3 MAKASSAR SELATAN'],
+  ['Kantor UP3 Makassar Utara', 'UP3 MAKASSAR UTARA'],
+  ['ULP Malino', 'UP3 MAKASSAR SELATAN'],
+  ['ULP Mattoanging', 'UP3 MAKASSAR SELATAN'],
+  ['ULP Sungguminasa', 'UP3 MAKASSAR SELATAN'],
+  ['ULP Takalar', 'UP3 MAKASSAR SELATAN'],
+  ['ULP Maros', 'UP3 MAKASSAR UTARA'],
+  ['Gudang Kalukuang', 'UP3 MAKASSAR UTARA'],
+  ['Rujab UP3 Makassar Utara', 'UP3 MAKASSAR UTARA'],
+  ['ULP Daya', 'UP3 MAKASSAR UTARA'],
+  ['ULP Pekkabata', 'UP3 PINRANG'],
+  ['ULP Karebosi', 'UP3 MAKASSAR UTARA'],
+  ['ULP Pangkep', 'UP3 MAKASSAR UTARA'],
+  ['ULP Majene', 'UP3 MAMUJU'],
+  ['ULP Mamasa', 'UP3 MAMUJU'],
+  ['ULP Pasangkayu', 'UP3 MAMUJU'],
+  ['ULP Polewali', 'UP3 MAMUJU'],
+  ['ULP Wonomulyo', 'UP3 MAMUJU'],
+  ['Kantor UP3 Pare-Pare', 'UP3 PAREPARE'],
+  ['Gudang Lawawoi', 'UP3 PAREPARE'],
+  ['Gudang Pangsid', 'UP3 PAREPARE'],
+  ['ULP Barru', 'UP3 PAREPARE'],
+  ['ULP Mattirotasi', 'UP3 PAREPARE'],
+  ['ULP Pajalesang', 'UP3 PAREPARE'],
+  ['ULP Pangsid', 'UP3 PAREPARE'],
+  ['ULP Rappang', 'UP3 PAREPARE'],
+  ['ULP Tanrutedong', 'UP3 PAREPARE'],
+  ['ULP Watansoppeng', 'UP3 PAREPARE'],
+  ['Kantor UP3 Pinrang', 'UP3 PINRANG'],
+  ['ULP Enrekang', 'UP3 PINRANG'],
+  ['ULP Kariango', 'UP3 PINRANG'],
+  ['ULP Lakawan', 'UP3 PINRANG'],
+  ['ULP Watang Sawitto', 'UP3 PINRANG'],
+  ['Kantor UP3 Watampone', 'UP3 WATAMPONE'],
+  ['Gudang Logistik', 'UP3 WATAMPONE'],
+  ['Rujab UP3 Watampone', 'UP3 WATAMPONE'],
+  ['ULP Hasanuddin', 'UP3 WATAMPONE'],
+  ['ULP Paria', 'UP3 WATAMPONE'],
+  ['ULP Sengkang', 'UP3 WATAMPONE'],
+  ['ULP Patangkai', 'UP3 WATAMPONE'],
+  ['ULP Tellu Boccoe', 'UP3 WATAMPONE'],
+  ['ULP Uloe', 'UP3 WATAMPONE'],
+];
 
 final dates = DateFormat('dd/MM/yyyy');
 final fullDates = DateFormat('EEEE, dd MMMM yyyy', 'id_ID');
 
 // Helper sanitasi teks
-String _clean(String? input) =>
-    (input ?? '').replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim().replaceAll(RegExp(r'\s+'), ' ');
+String _clean(String? input) => (input ?? '')
+    .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
+    .trim()
+    .replaceAll(RegExp(r'\s+'), ' ');
 
 String _cleanMultiline(String? input) =>
     (input ?? '').replaceAll('\r', '').trim();
+
+int compareInspectionsForList(Inspection a, Inspection b) {
+  if (a.isFinalized != b.isFinalized) {
+    return a.isFinalized ? 1 : -1;
+  }
+  return b.updatedAt.compareTo(a.updatedAt);
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -173,20 +249,48 @@ class StoreScope extends InheritedNotifier<AppStore> {
   }
 }
 
+String _locationId(String name) {
+  final slug = _clean(name)
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+  return 'location_${slug.isEmpty ? 'general' : slug}';
+}
+
+class Location {
+  String id;
+  String name;
+
+  Location({required this.id, required String name}) : name = _clean(name);
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+
+  factory Location.fromJson(Map<String, dynamic> json) {
+    return Location(id: json['id'] as String, name: json['name'] as String);
+  }
+}
+
 class Unit {
   String id;
   String name;
-  String code;
-  Unit({required this.id, required String name, String code = ''})
-    : name = _clean(name),
-      code = _clean(code);
+  String locationId;
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'code': code};
+  Unit({required this.id, required String name, required this.locationId})
+    : name = _clean(name);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'locationId': locationId,
+  };
+
   factory Unit.fromJson(Map<String, dynamic> json) {
+    final legacyCode = _clean(json['code'] as String?);
     return Unit(
       id: json['id'] as String,
       name: json['name'] as String,
-      code: (json['code'] ?? '') as String,
+      locationId: (json['locationId'] as String?)?.trim().isNotEmpty == true
+          ? json['locationId'] as String
+          : _locationId(legacyCode),
     );
   }
 }
@@ -221,6 +325,30 @@ class Staff {
   }
 }
 
+class Pic {
+  String id;
+  String name;
+  String position;
+
+  Pic({required this.id, required String name, String position = ''})
+    : name = _clean(name),
+      position = _clean(position);
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'position': position,
+  };
+
+  factory Pic.fromJson(Map<String, dynamic> json) {
+    return Pic(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      position: (json['position'] ?? '') as String,
+    );
+  }
+}
+
 class Finding {
   String text;
   String? picId;
@@ -246,12 +374,14 @@ class Finding {
 class Inspection {
   String id;
   DateTime date;
+  DateTime updatedAt;
   String unitId;
   List<Finding> findings;
   String notes;
   String? picSignerId;
   String? signature;
   String compositeImage;
+  List<String> images;
   double? sigX;
   double? sigY;
   double? sigW;
@@ -260,16 +390,19 @@ class Inspection {
   bool sigPosV2;
   int sigLayoutVersion;
   bool showSignature;
+  bool isFinalized;
 
   Inspection({
     required this.id,
     required this.date,
+    DateTime? updatedAt,
     required this.unitId,
     required this.findings,
     String notes = '',
     this.picSignerId,
     this.signature,
     this.compositeImage = '',
+    this.images = const [],
     this.sigX,
     this.sigY,
     this.sigW,
@@ -278,17 +411,21 @@ class Inspection {
     this.sigPosV2 = false,
     this.sigLayoutVersion = 0,
     this.showSignature = true,
-  }) : notes = _cleanMultiline(notes);
+    this.isFinalized = false,
+  }) : updatedAt = updatedAt ?? date,
+       notes = _cleanMultiline(notes);
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'date': date.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
     'unitId': unitId,
     'findings': findings.map((item) => item.toJson()).toList(),
     'notes': notes,
     'picSignerId': picSignerId,
     'signature': signature,
     'compositeImage': compositeImage,
+    'images': images,
     'sigX': sigX,
     'sigY': sigY,
     'sigW': sigW,
@@ -297,6 +434,7 @@ class Inspection {
     'sigPosV2': sigPosV2,
     'sigLayoutVersion': sigLayoutVersion,
     'showSignature': showSignature,
+    'isFinalized': isFinalized,
   };
 
   factory Inspection.fromJson(Map<String, dynamic> json) {
@@ -304,6 +442,9 @@ class Inspection {
     return Inspection(
       id: json['id'] as String,
       date: DateTime.parse(json['date'] as String),
+      updatedAt:
+          DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
+          DateTime.parse(json['date'] as String),
       unitId: json['unitId'] as String,
       findings: rawFindings
           .map((item) => Finding.fromJson(Map<String, dynamic>.from(item)))
@@ -312,6 +453,7 @@ class Inspection {
       picSignerId: json['picSignerId'] as String?,
       signature: json['signature'] as String?,
       compositeImage: (json['compositeImage'] ?? '') as String,
+      images: (json['images'] as List<dynamic>? ?? []).cast<String>(),
       sigX: json['sigX'] as double?,
       sigY: json['sigY'] as double?,
       sigW: json['sigW'] as double?,
@@ -320,6 +462,7 @@ class Inspection {
       sigPosV2: json['sigPosV2'] as bool? ?? false,
       sigLayoutVersion: json['sigLayoutVersion'] as int? ?? 0,
       showSignature: json['showSignature'] as bool? ?? true,
+      isFinalized: json['isFinalized'] as bool? ?? false,
     );
   }
 }
@@ -329,7 +472,9 @@ class AppStore extends ChangeNotifier {
   AppSigner? signer;
   Uint8List? logoBytes;
   List<Unit> units = [];
+  List<Location> locations = [];
   List<Staff> staff = [];
+  List<Pic> pics = [];
   List<Inspection> inspections = [];
   String companyName = 'PT. TAMESTI PALIKSSA SEJAHTERA';
   ThemeMode themeMode = ThemeMode.system;
@@ -338,17 +483,42 @@ class AppStore extends ChangeNotifier {
 
   Future<void> load() async {
     final unitData = prefs.getString('units');
+    final locationData = prefs.getString('locations');
     final staffData = prefs.getString('staff');
+    final picData = prefs.getString('pics');
     final inspectionData = prefs.getString('inspections');
 
     if (unitData != null) {
-      units = (jsonDecode(unitData) as List<dynamic>)
+      final rawUnits = jsonDecode(unitData) as List<dynamic>;
+      units = rawUnits
           .map((item) => Unit.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+      if (locationData == null) {
+        final migratedLocations = <String, Location>{};
+        for (final raw in rawUnits) {
+          final json = Map<String, dynamic>.from(raw);
+          final legacyCode = _clean(json['code'] as String?);
+          if (legacyCode.isNotEmpty) {
+            final id = _locationId(legacyCode);
+            migratedLocations[id] = Location(id: id, name: legacyCode);
+          }
+        }
+        locations = migratedLocations.values.toList();
+      }
+    }
+    if (locationData != null) {
+      locations = (jsonDecode(locationData) as List<dynamic>)
+          .map((item) => Location.fromJson(Map<String, dynamic>.from(item)))
           .toList();
     }
     if (staffData != null) {
       staff = (jsonDecode(staffData) as List<dynamic>)
           .map((item) => Staff.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    }
+    if (picData != null) {
+      pics = (jsonDecode(picData) as List<dynamic>)
+          .map((item) => Pic.fromJson(Map<String, dynamic>.from(item)))
           .toList();
     }
     if (inspectionData != null) {
@@ -381,9 +551,28 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
+  Location? findLocation(String? id) {
+    if (id == null) return null;
+    for (final item in locations) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  String locationNameFor(Unit unit) =>
+      findLocation(unit.locationId)?.name ?? unit.locationId;
+
   Staff? findStaff(String? id) {
     if (id == null) return null;
     for (final item in staff) {
+      if (item.id == id) return item;
+    }
+    return null;
+  }
+
+  Pic? findPic(String? id) {
+    if (id == null) return null;
+    for (final item in pics) {
       if (item.id == id) return item;
     }
     return null;
@@ -395,8 +584,16 @@ class AppStore extends ChangeNotifier {
       jsonEncode(units.map((e) => e.toJson()).toList()),
     );
     await prefs.setString(
+      'locations',
+      jsonEncode(locations.map((e) => e.toJson()).toList()),
+    );
+    await prefs.setString(
       'staff',
       jsonEncode(staff.map((e) => e.toJson()).toList()),
+    );
+    await prefs.setString(
+      'pics',
+      jsonEncode(pics.map((e) => e.toJson()).toList()),
     );
     await prefs.setString(
       'inspections',
@@ -404,6 +601,12 @@ class AppStore extends ChangeNotifier {
     );
     await prefs.setString('companyName', companyName);
     notifyListeners();
+  }
+
+  Future<void> saveLocation(Location value) async {
+    locations.removeWhere((item) => item.id == value.id);
+    locations.add(value);
+    await saveAll();
   }
 
   Future<void> saveUnit(Unit value) async {
@@ -428,7 +631,32 @@ class AppStore extends ChangeNotifier {
     await saveAll();
   }
 
+  Future<void> savePic(Pic value) async {
+    pics.removeWhere((item) => item.id == value.id);
+    pics.add(value);
+    await saveAll();
+  }
+
+  Future<void> deletePic(String id) async {
+    pics.removeWhere((item) => item.id == id);
+    await saveAll();
+  }
+
   Future<void> saveInspection(Inspection value) async {
+    value.updatedAt = DateTime.now();
+    // Migrate base64 images to file storage (hash-based filenames)
+    final migratedImages = <String>[];
+    for (final img in value.images) {
+      if (img.startsWith('data:image') || img.length > 200) {
+        // Base64 data - save to file
+        final hash = await ImageStorage.saveImage(img);
+        migratedImages.add(hash);
+      } else {
+        // Already a filename/hash
+        migratedImages.add(img);
+      }
+    }
+    value.images = migratedImages;
     inspections.removeWhere((item) => item.id == value.id);
     inspections.insert(0, value);
     await saveAll();
@@ -487,12 +715,14 @@ class HomePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Beranda',
                     style: TextStyle(
                       fontSize: 30,
                       fontWeight: FontWeight.bold,
-                      color: navy,
+                      color: Theme.of(context).brightness == Brightness.light
+                          ? navy
+                          : MacColors.textDark,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -502,46 +732,76 @@ class HomePage extends StatelessWidget {
                     child: GridView.builder(
                       gridDelegate:
                           const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 330,
-                            mainAxisExtent: 150,
-                            crossAxisSpacing: 18,
-                            mainAxisSpacing: 18,
+                            maxCrossAxisExtent: 350,
+                            mainAxisExtent: 160,
+                            crossAxisSpacing: 20,
+                            mainAxisSpacing: 20,
                           ),
                       itemCount: menus.length,
                       itemBuilder: (context, index) {
                         final menu = menus[index];
-                        return Card(
-                          elevation: menu.enabled ? 2 : 0,
-                          color: menu.enabled
-                              ? Colors.white
-                              : Colors.grey.shade200,
-                          child: InkWell(
-                            onTap: menu.enabled ? menu.action : null,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    menu.icon,
-                                    size: 40,
-                                    color: menu.enabled ? blue : Colors.grey,
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Text(
-                                      menu.title,
-                                      style: TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w600,
-                                        color: menu.enabled
-                                            ? navy
-                                            : Colors.grey,
+                        final theme = Theme.of(context);
+                        return InkWell(
+                          onTap: menu.enabled ? menu.action : null,
+                          borderRadius: BorderRadius.circular(
+                            MacMetrics.cardRadius,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: menu.enabled
+                                  ? (Theme.of(context).brightness ==
+                                            Brightness.light
+                                        ? Colors.white
+                                        : MacColors.surfaceDark)
+                                  : (Theme.of(context).brightness ==
+                                            Brightness.light
+                                        ? MacColors.sidebarLight
+                                        : MacColors.sidebarDark),
+                              borderRadius: BorderRadius.circular(
+                                MacMetrics.cardRadius,
+                              ),
+                              border: Border.all(
+                                color: theme.colorScheme.outlineVariant,
+                              ),
+                              boxShadow: menu.enabled
+                                  ? [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.08,
+                                        ),
+                                        blurRadius: 4,
+                                        offset: const Offset(0, 2),
                                       ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  menu.icon,
+                                  size: 40,
+                                  color: menu.enabled
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.secondary,
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Text(
+                                    menu.title,
+                                    style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600,
+                                      color: menu.enabled
+                                          ? (Theme.of(context).brightness ==
+                                                    Brightness.light
+                                                ? navy
+                                                : MacColors.textDark)
+                                          : theme.colorScheme.secondary,
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -590,12 +850,58 @@ class MasterPage extends StatelessWidget {
                     );
                   }),
                   const Divider(),
-                  MasterTile('Master Staff / PIC', Icons.people, () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const StaffPage()),
-                    );
-                  }),
+                  Builder(
+                    builder: (context) {
+                      return MasterTile(
+                        'Master PIC',
+                        Icons.assignment_ind_outlined,
+                        () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const PicPage()),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                  const Divider(),
+                  Builder(
+                    builder: (context) {
+                      return MasterTile(
+                        'Master Penanda Tangan',
+                        Icons.draw_outlined,
+                        () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const StaffPage(),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                  const Divider(),
+                  Builder(
+                    builder: (context) {
+                      final store = StoreScope.of(context);
+                      return MasterTile(
+                        'Master Lokasi',
+                        Icons.map_outlined,
+                        () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const LocationPage(),
+                            ),
+                          );
+                        },
+                        subtitle: store.locations.isEmpty
+                            ? 'Pilih lokasi untuk unit'
+                            : '${store.locations.length} lokasi',
+                      );
+                    },
+                  ),
                   const Divider(),
                   MasterTile('Pengaturan Umum', Icons.tune, () {
                     Navigator.push(
@@ -616,16 +922,159 @@ class MasterPage extends StatelessWidget {
 class MasterTile extends StatelessWidget {
   final String title;
   final IconData icon;
+  final String? subtitle;
   final VoidCallback onTap;
-  const MasterTile(this.title, this.icon, this.onTap, {super.key});
+  const MasterTile(
+    this.title,
+    this.icon,
+    this.onTap, {
+    this.subtitle,
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       leading: Icon(icon, size: 18),
       title: Text(title, style: const TextStyle(fontSize: 13)),
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 11,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
       trailing: const Icon(Icons.chevron_right, size: 14),
       onTap: onTap,
+    );
+  }
+}
+
+class LocationPage extends StatelessWidget {
+  const LocationPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final locations = [...store.locations]
+      ..sort((a, b) => a.name.compareTo(b.name));
+    return MacScaffold(
+      selected: 'Pengaturan Master',
+      onSelected: (value) => _navigateMacMenu(context, value),
+      title: 'Master Lokasi',
+      actions: [
+        FilledButton.icon(
+          onPressed: () => editLocation(context),
+          icon: const Icon(Icons.add, size: 16),
+          label: const Text('Tambah Lokasi'),
+        ),
+        const SizedBox(width: 8),
+      ],
+      body: locations.isEmpty
+          ? const EmptyState(
+              'Belum ada lokasi. Isi Data Master dari Master Unit.',
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              itemCount: locations.length,
+              itemBuilder: (context, index) {
+                final location = locations[index];
+                final count = store.units
+                    .where((unit) => unit.locationId == location.id)
+                    .length;
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: ListTile(
+                    leading: const Icon(Icons.location_on_outlined),
+                    title: Text(location.name),
+                    subtitle: Text('$count unit'),
+                    trailing: IconButton(
+                      onPressed: () => editLocation(context, value: location),
+                      icon: const Icon(Icons.edit_outlined),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+Future<void> editLocation(BuildContext context, {Location? value}) async {
+  final controller = TextEditingController(text: value?.name ?? '');
+  final result = await showDialog<Location>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(value == null ? 'Tambah Lokasi' : 'Edit Lokasi'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Nama lokasi'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (controller.text.trim().isEmpty) return;
+            Navigator.pop(
+              dialogContext,
+              Location(
+                id: value?.id ?? _locationId(controller.text),
+                name: controller.text,
+              ),
+            );
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (result != null && context.mounted) {
+    await StoreScope.of(context).saveLocation(result);
+  }
+}
+
+Future<void> seedUnits(BuildContext context) async {
+  final store = StoreScope.of(context);
+  final added = <String>{};
+  final stamp = DateTime.now().microsecondsSinceEpoch.toString();
+  for (final row in _seedUnitData) {
+    if (row.length < 2) continue;
+    final name = row[0];
+    final locationName = row[1];
+    final locationId = _locationId(locationName);
+    if (!store.locations.any((item) => item.id == locationId)) {
+      store.locations.add(Location(id: locationId, name: locationName));
+    }
+    if (!store.units.any((u) => u.name == name && u.locationId == locationId)) {
+      store.units.add(
+        Unit(
+          id: 'seed_${stamp}_${added.length}',
+          name: name,
+          locationId: locationId,
+        ),
+      );
+      added.add(name);
+    }
+  }
+  if (added.isNotEmpty) {
+    await store.saveAll();
+  }
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added.isEmpty
+              ? 'Semua unit master sudah ada.'
+              : '${added.length} unit baru disisipkan.',
+        ),
+      ),
     );
   }
 }
@@ -636,47 +1085,109 @@ class UnitPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
+    final locations = [...store.locations]
+      ..sort((a, b) => a.name.compareTo(b.name));
     return MacScaffold(
       selected: 'Pengaturan Master',
       onSelected: (value) => _navigateMacMenu(context, value),
       title: 'Master Unit',
+      subtitle: 'Kelola unit berdasarkan lokasi',
       actions: [
+        OutlinedButton.icon(
+          onPressed: () => seedUnits(context),
+          icon: const Icon(Icons.download_done_outlined, size: 16),
+          label: const Text('Isi Data Master'),
+        ),
+        const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: () => editUnit(context),
           icon: const Icon(Icons.add, size: 16),
-          label: const Text('Tambah'),
+          label: const Text('Tambah Unit'),
         ),
         const SizedBox(width: 8),
       ],
-      body: store.units.isEmpty
-          ? const EmptyState('Belum ada unit.')
+      body: locations.isEmpty
+          ? const EmptyState('Belum ada lokasi. Klik Isi Data Master.')
           : ListView.builder(
-              padding: const EdgeInsets.all(20),
-              itemCount: store.units.length,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              itemCount: locations.length,
               itemBuilder: (context, index) {
-                final unit = store.units[index];
+                final location = locations[index];
+                final units = store.units
+                    .where((u) => u.locationId == location.id)
+                    .toList();
                 return Card(
-                  child: ListTile(
-                    title: Text(unit.name),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ExpansionTile(
+                    leading: CircleAvatar(
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .primaryContainer,
+                      child: Icon(
+                        Icons.location_on_outlined,
+                        color: Theme.of(context).colorScheme.primary,
+                        size: 18,
+                      ),
+                    ),
+                    title: Text(
+                      location.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
                     subtitle: Text(
-                      unit.code.isEmpty ? 'Tanpa kode' : 'Kode: ${unit.code}',
+                      '${units.length} unit',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
                     ),
-                    trailing: Wrap(
-                      children: [
-                        IconButton(
-                          onPressed: () => editUnit(context, value: unit),
-                          icon: const Icon(Icons.edit),
-                        ),
-                        IconButton(
-                          onPressed: () => deleteConfirm(
-                            context,
-                            'unit ini',
-                            () => store.deleteUnit(unit.id),
-                          ),
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                        ),
-                      ],
-                    ),
+                    children: units.isEmpty
+                        ? [
+                            const ListTile(
+                              title: Text('Belum ada unit di lokasi ini'),
+                            ),
+                          ]
+                        : units
+                              .map(
+                                (unit) => ListTile(
+                                  contentPadding: const EdgeInsets.only(
+                                    left: 72,
+                                    right: 16,
+                                  ),
+                                  title: Text(
+                                    unit.name,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  trailing: Wrap(
+                                    spacing: 2,
+                                    children: [
+                                      IconButton(
+                                        onPressed: () =>
+                                            editUnit(context, value: unit),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          size: 19,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () => deleteConfirm(
+                                          context,
+                                          'unit ini',
+                                          () => store.deleteUnit(unit.id),
+                                        ),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: MacColors.danger,
+                                          size: 19,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                              .toList(),
                   ),
                 );
               },
@@ -685,13 +1196,100 @@ class UnitPage extends StatelessWidget {
   }
 }
 
+Future<void> selectUnit(
+  BuildContext context,
+  AppStore store,
+  String? selectedId,
+  ValueChanged<String> onSelected,
+) async {
+  final controller = TextEditingController();
+  var filtered = List<Unit>.from(store.units);
+  final result = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setDialogState) {
+        void filter(String value) {
+          final query = value.trim().toLowerCase();
+          setDialogState(() {
+            filtered = store.units.where((unit) {
+              final location = store.locationNameFor(unit).toLowerCase();
+              return unit.name.toLowerCase().contains(query) ||
+                  location.contains(query);
+            }).toList();
+          });
+        }
+
+        return AlertDialog(
+          title: const Text('Pilih Unit / Lokasi'),
+          content: SizedBox(
+            width: 520,
+            height: 480,
+            child: Column(
+              children: [
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  onChanged: filter,
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search),
+                    hintText: 'Cari unit atau lokasi...',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: filtered.isEmpty
+                      ? const Center(child: Text('Unit tidak ditemukan.'))
+                      : ListView.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) => const Divider(height: 1),
+                          itemBuilder: (_, index) {
+                            final unit = filtered[index];
+                            final location = store.locationNameFor(unit);
+                            return ListTile(
+                              selected: unit.id == selectedId,
+                              leading: const Icon(
+                                Icons.business_outlined,
+                                size: 19,
+                              ),
+                              title: Text(
+                                unit.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                location,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: () =>
+                                  Navigator.pop(dialogContext, unit.id),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Batal'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  controller.dispose();
+  if (result != null) onSelected(result);
+}
+
 Future<void> editUnit(BuildContext context, {Unit? value}) async {
   final name = TextEditingController(text: value?.name ?? '');
-  final code = TextEditingController(text: value?.code ?? '');
+  final store = StoreScope.of(context);
 
   final result = await showDialog<Unit>(
     context: context,
-    builder: (ctx) => _UnitDialog(name: name, code: code, value: value),
+    builder: (ctx) =>
+        _UnitDialog(name: name, value: value, locations: store.locations),
   );
 
   if (result != null && context.mounted) {
@@ -701,20 +1299,27 @@ Future<void> editUnit(BuildContext context, {Unit? value}) async {
 
 class _UnitDialog extends StatefulWidget {
   final TextEditingController name;
-  final TextEditingController code;
   final Unit? value;
+  final List<Location> locations;
 
-  const _UnitDialog({required this.name, required this.code, this.value});
+  const _UnitDialog({required this.name, this.value, required this.locations});
 
   @override
   State<_UnitDialog> createState() => _UnitDialogState();
 }
 
 class _UnitDialogState extends State<_UnitDialog> {
+  String? locationId;
+
+  @override
+  void initState() {
+    super.initState();
+    locationId = widget.value?.locationId;
+  }
+
   @override
   void dispose() {
     widget.name.dispose();
-    widget.code.dispose();
     super.dispose();
   }
 
@@ -733,9 +1338,199 @@ class _UnitDialogState extends State<_UnitDialog> {
               decoration: const InputDecoration(labelText: 'Nama unit'),
             ),
             const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue:
+                  widget.locations.any((item) => item.id == locationId)
+                  ? locationId
+                  : null,
+              decoration: const InputDecoration(labelText: 'Lokasi'),
+              items: widget.locations
+                  .map(
+                    (item) => DropdownMenuItem(
+                      value: item.id,
+                      child: Text(item.name, overflow: TextOverflow.ellipsis),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => locationId = value),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (widget.name.text.trim().isEmpty || locationId == null) return;
+            Navigator.pop(
+              context,
+              Unit(
+                id:
+                    widget.value?.id ??
+                    DateTime.now().microsecondsSinceEpoch.toString(),
+                name: widget.name.text.trim(),
+                locationId: locationId!,
+              ),
+            );
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
+class PicPage extends StatelessWidget {
+  const PicPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    return MacScaffold(
+      selected: 'Pengaturan Master',
+      onSelected: (value) => _navigateMacMenu(context, value),
+      title: 'Master PIC',
+      subtitle: 'PIC penanggung jawab temuan inspeksi',
+      actions: [
+        FilledButton.icon(
+          onPressed: () => editPic(context),
+          icon: const Icon(Icons.add, size: 16),
+          label: const Text('Tambah PIC'),
+        ),
+        const SizedBox(width: 8),
+      ],
+      body: store.pics.isEmpty
+          ? const EmptyState('Belum ada PIC. Tambahkan PIC untuk kolom temuan.')
+          : ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              itemCount: store.pics.length,
+              itemBuilder: (context, index) {
+                final person = store.pics[index];
+                final theme = Theme.of(context);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                  ),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    leading: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: theme.colorScheme.primaryContainer,
+                      child: Text(
+                        person.name.isNotEmpty
+                            ? person.name[0].toUpperCase()
+                            : '?',
+                        style: TextStyle(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      person.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      person.position.isEmpty
+                          ? 'Jabatan belum diisi'
+                          : person.position,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          onPressed: () => editPic(context, value: person),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
+                          tooltip: 'Edit PIC',
+                        ),
+                        IconButton(
+                          onPressed: () => deleteConfirm(
+                            context,
+                            'PIC ini',
+                            () => store.deletePic(person.id),
+                          ),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: MacColors.danger,
+                            size: 20,
+                          ),
+                          tooltip: 'Hapus PIC',
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+Future<void> editPic(BuildContext context, {Pic? value}) async {
+  final name = TextEditingController(text: value?.name ?? '');
+  final position = TextEditingController(text: value?.position ?? '');
+  final result = await showDialog<Pic>(
+    context: context,
+    builder: (_) => _PicDialog(name: name, position: position, value: value),
+  );
+  if (result != null && context.mounted) {
+    await StoreScope.of(context).savePic(result);
+  }
+}
+
+class _PicDialog extends StatefulWidget {
+  final TextEditingController name;
+  final TextEditingController position;
+  final Pic? value;
+
+  const _PicDialog({required this.name, required this.position, this.value});
+
+  @override
+  State<_PicDialog> createState() => _PicDialogState();
+}
+
+class _PicDialogState extends State<_PicDialog> {
+  @override
+  void dispose() {
+    widget.name.dispose();
+    widget.position.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.value == null ? 'Tambah PIC' : 'Edit PIC'),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             TextField(
-              controller: widget.code,
-              decoration: const InputDecoration(labelText: 'Kode unit'),
+              controller: widget.name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Nama PIC'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: widget.position,
+              decoration: const InputDecoration(labelText: 'Jabatan / Divisi'),
             ),
           ],
         ),
@@ -750,12 +1545,12 @@ class _UnitDialogState extends State<_UnitDialog> {
             if (widget.name.text.trim().isEmpty) return;
             Navigator.pop(
               context,
-              Unit(
+              Pic(
                 id:
                     widget.value?.id ??
                     DateTime.now().microsecondsSinceEpoch.toString(),
                 name: widget.name.text.trim(),
-                code: widget.code.text.trim(),
+                position: widget.position.text.trim(),
               ),
             );
           },
@@ -775,7 +1570,8 @@ class StaffPage extends StatelessWidget {
     return MacScaffold(
       selected: 'Pengaturan Master',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Master Staff / PIC',
+      title: 'Master Penanda Tangan',
+      subtitle: 'Penanda tangan laporan dan TTD digital',
       actions: [
         FilledButton.icon(
           onPressed: () => editStaff(context),
@@ -785,61 +1581,97 @@ class StaffPage extends StatelessWidget {
         const SizedBox(width: 8),
       ],
       body: store.staff.isEmpty
-          ? const EmptyState('Belum ada staff / PIC.')
+          ? const EmptyState(
+              'Belum ada penanda tangan. Tambahkan penanda tangan dan TTD digital.',
+            )
           : ListView.builder(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               itemCount: store.staff.length,
               itemBuilder: (context, index) {
                 final person = store.staff[index];
-                return Card(
+                final theme = Theme.of(context);
+                final hasSig = person.signature != null;
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                  ),
                   child: ListTile(
-                    title: Text(person.name),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          person.position.isEmpty
-                              ? 'Jabatan belum diisi'
-                              : person.position,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    leading: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: theme.colorScheme.primaryContainer,
+                      child: Text(
+                        person.name.isNotEmpty
+                            ? person.name[0].toUpperCase()
+                            : '?',
+                        style: TextStyle(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
                         ),
-                        if (person.signature != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Container(
-                              height: 24,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.green.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(Icons.check_circle, size: 12, color: Colors.green),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'TTD Tersedia',
-                                    style: TextStyle(fontSize: 10, color: Colors.green),
-                                  ),
-                                ],
-                              ),
+                      ),
+                    ),
+                    title: Text(
+                      person.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      person.position.isEmpty
+                          ? 'Jabatan belum diisi'
+                          : person.position,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: hasSig
+                                ? const Color(0xFFE6F4EA)
+                                : theme.colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            hasSig ? 'TTD Tersedia' : 'TTD belum ada',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: hasSig
+                                  ? Colors.green
+                                  : theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
-                      ],
-                    ),
-                    trailing: Wrap(
-                      children: [
+                        ),
+                        const SizedBox(width: 8),
                         IconButton(
                           onPressed: () => showStaffQr(context, person, store),
-                          icon: const Icon(Icons.qr_code, color: blue),
+                          icon: const Icon(
+                            Icons.qr_code_outlined,
+                            color: MacColors.accent,
+                            size: 20,
+                          ),
                           tooltip: 'Tampilkan QR Verifikasi',
                         ),
                         IconButton(
                           onPressed: () => editStaff(context, value: person),
-                          icon: const Icon(Icons.edit),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
                         ),
                         IconButton(
                           onPressed: () => deleteConfirm(
@@ -847,7 +1679,11 @@ class StaffPage extends StatelessWidget {
                             'staff ini',
                             () => store.deleteStaff(person.id),
                           ),
-                          icon: const Icon(Icons.delete, color: Colors.red),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: MacColors.danger,
+                            size: 20,
+                          ),
                         ),
                       ],
                     ),
@@ -888,7 +1724,10 @@ Future<void> showVerificationDialog(BuildContext context) async {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Tutup'),
+        ),
         FilledButton(
           onPressed: () {
             final text = controller.text.trim();
@@ -906,7 +1745,8 @@ Future<void> showVerificationDialog(BuildContext context) async {
             final store = StoreScope.of(context);
             final certFingerprint = data['SERT'];
             final appFingerprint = store.signer?.fingerprint;
-            final isValid = appFingerprint != null && certFingerprint == appFingerprint;
+            final isValid =
+                appFingerprint != null && certFingerprint == appFingerprint;
 
             showDialog(
               context: context,
@@ -926,9 +1766,13 @@ Future<void> showVerificationDialog(BuildContext context) async {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (isValid)
-                      const Text('Dokumen ini ditandatangani secara digital oleh aplikasi resmi.')
+                      const Text(
+                        'Dokumen ini ditandatangani secara digital oleh aplikasi resmi.',
+                      )
                     else
-                      const Text('Peringatan: Sertifikat penanda tangan tidak dikenali atau dokumen mungkin palsu.'),
+                      const Text(
+                        'Peringatan: Sertifikat penanda tangan tidak dikenali atau dokumen mungkin palsu.',
+                      ),
                     const Divider(height: 24),
                     Text('Nama: ${data['Nama'] ?? '-'}'),
                     Text('Jabatan: ${data['Jabatan'] ?? '-'}'),
@@ -942,7 +1786,10 @@ Future<void> showVerificationDialog(BuildContext context) async {
                   ],
                 ),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(ctx2), child: const Text('OK')),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx2),
+                    child: const Text('OK'),
+                  ),
                 ],
               ),
             );
@@ -955,9 +1802,13 @@ Future<void> showVerificationDialog(BuildContext context) async {
   controller.dispose();
 }
 
-Future<void> showStaffQr(BuildContext context, Staff staff, AppStore store) async {
+Future<void> showStaffQr(
+  BuildContext context,
+  Staff staff,
+  AppStore store,
+) async {
   final dateStr = DateFormat('dd/MM/yyyy').format(DateTime.now());
-  
+
   String qrPayload = 'TAMESTI DIGITAL VERIFY v1\n';
   qrPayload += 'Nama: ${staff.name}\n';
   qrPayload += 'Jabatan: ${staff.position}\n';
@@ -968,10 +1819,9 @@ Future<void> showStaffQr(BuildContext context, Staff staff, AppStore store) asyn
     try {
       final sigBytes = base64Decode(staff.signature!);
       final hash = sha256.convert(sigBytes).toString().toUpperCase();
-      final formattedHash = hash.replaceAllMapped(
-        RegExp(r'.{4}'),
-        (match) => '${match.group(0)} ',
-      ).trim();
+      final formattedHash = hash
+          .replaceAllMapped(RegExp(r'.{4}'), (match) => '${match.group(0)} ')
+          .trim();
       qrPayload += 'SHA256: $formattedHash\n';
       if (store.signer != null) {
         qrPayload += 'SERT: ${store.signer!.fingerprint}';
@@ -1012,11 +1862,16 @@ Future<void> showStaffQr(BuildContext context, Staff staff, AppStore store) asyn
         TextButton(
           onPressed: () {
             Clipboard.setData(ClipboardData(text: qrPayload));
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Teks verifikasi disalin')));
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Teks verifikasi disalin')),
+            );
           },
           child: const Text('Salin Teks'),
         ),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Tutup'),
+        ),
       ],
     ),
   );
@@ -1027,7 +1882,8 @@ Future<void> editStaff(BuildContext context, {Staff? value}) async {
   final position = TextEditingController(text: value?.position ?? '');
   final result = await showDialog<Staff>(
     context: context,
-    builder: (ctx) => _StaffDialog(name: name, position: position, value: value),
+    builder: (ctx) =>
+        _StaffDialog(name: name, position: position, value: value),
   );
 
   if (result != null && context.mounted) {
@@ -1079,7 +1935,7 @@ class _StaffDialogState extends State<_StaffDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.value == null ? 'Tambah Staff / PIC' : 'Edit Staff / PIC'),
+      title: Text(widget.value == null ? 'Tambah PIC' : 'Edit PIC'),
       content: SizedBox(
         width: 400,
         child: Column(
@@ -1088,7 +1944,7 @@ class _StaffDialogState extends State<_StaffDialog> {
             TextField(
               controller: widget.name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Nama staff / PIC'),
+              decoration: const InputDecoration(labelText: 'Nama PIC'),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -1098,7 +1954,10 @@ class _StaffDialogState extends State<_StaffDialog> {
             const SizedBox(height: 12),
             const Align(
               alignment: Alignment.centerLeft,
-              child: Text('Tanda Tangan:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+              child: Text(
+                'Tanda Tangan:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
             ),
             const SizedBox(height: 8),
             Wrap(
@@ -1114,7 +1973,10 @@ class _StaffDialogState extends State<_StaffDialog> {
                       border: Border.all(color: Colors.grey.shade300),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Image.memory(base64Decode(signature!), fit: BoxFit.contain),
+                    child: Image.memory(
+                      base64Decode(signature!),
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 OutlinedButton.icon(
                   onPressed: pickSignature,
@@ -1124,7 +1986,11 @@ class _StaffDialogState extends State<_StaffDialog> {
                 if (signature != null)
                   IconButton(
                     onPressed: () => setState(() => signature = null),
-                    icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: Colors.red,
+                      size: 20,
+                    ),
                   ),
               ],
             ),
@@ -1142,7 +2008,8 @@ class _StaffDialogState extends State<_StaffDialog> {
             Navigator.pop(
               context,
               Staff(
-                id: widget.value?.id ??
+                id:
+                    widget.value?.id ??
                     DateTime.now().microsecondsSinceEpoch.toString(),
                 name: widget.name.text.trim(),
                 position: widget.position.text.trim(),
@@ -1226,16 +2093,59 @@ class InspectionListPage extends StatefulWidget {
 }
 
 class _InspectionListPageState extends State<InspectionListPage> {
+  static const pageSize = 10;
   String query = '';
+  String selectedPeriod = 'all';
+  int page = 0;
+
+  String periodKey(DateTime value) =>
+      '${value.year}-${value.month.toString().padLeft(2, '0')}';
+
+  String periodLabel(String key) {
+    if (key == 'all') return 'Semua periode';
+    final parts = key.split('-');
+    return DateFormat(
+      'MMMM yyyy',
+      'id_ID',
+    ).format(DateTime(int.parse(parts[0]), int.parse(parts[1])));
+  }
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final lower = query.toLowerCase();
-    final list = store.inspections.where((item) {
-      final unit = store.findUnit(item.unitId)?.name.toLowerCase() ?? '';
-      return unit.contains(lower) || dates.format(item.date).contains(query);
-    }).toList();
+    final lower = query.trim().toLowerCase();
+    final periods =
+        store.inspections.map((item) => periodKey(item.date)).toSet().toList()
+          ..sort((a, b) => b.compareTo(a));
+    if (selectedPeriod != 'all' && !periods.contains(selectedPeriod)) {
+      selectedPeriod = 'all';
+      page = 0;
+    }
+    final filtered =
+        store.inspections.where((item) {
+          final unit = store.findUnit(item.unitId);
+          final unitName = unit?.name.toLowerCase() ?? '';
+          final location = unit == null
+              ? ''
+              : store.locationNameFor(unit).toLowerCase();
+          final matchesQuery =
+              lower.isEmpty ||
+              unitName.contains(lower) ||
+              location.contains(lower) ||
+              dates.format(item.date).toLowerCase().contains(lower);
+          final matchesPeriod =
+              selectedPeriod == 'all' || periodKey(item.date) == selectedPeriod;
+          return matchesQuery && matchesPeriod;
+        }).toList()..sort((a, b) {
+          if (a.isFinalized != b.isFinalized) {
+            return a.isFinalized ? 1 : -1;
+          }
+          return b.updatedAt.compareTo(a.updatedAt);
+        });
+    final totalPages = (filtered.length / pageSize).ceil();
+    if (totalPages == 0) page = 0;
+    if (totalPages > 0 && page >= totalPages) page = totalPages - 1;
+    final list = filtered.skip(page * pageSize).take(pageSize).toList();
 
     void addInspection() {
       if (store.units.isEmpty) {
@@ -1247,6 +2157,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
         date: DateTime.now(),
         unitId: store.units.first.id,
         findings: [Finding()],
+        isFinalized: false,
       );
       Navigator.push(
         context,
@@ -1270,44 +2181,152 @@ class _InspectionListPageState extends State<InspectionListPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 360),
-              child: TextField(
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search, size: 17),
-                  hintText: 'Cari tanggal atau unit',
-                ),
-                onChanged: (value) => setState(() => query = value),
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 760;
+                final searchField = TextField(
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search, size: 17),
+                    hintText: 'Cari unit/lokasi/tanggal...',
+                  ),
+                  onChanged: (value) => setState(() {
+                    query = value;
+                    page = 0;
+                  }),
+                );
+                final periodField = DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  initialValue: selectedPeriod,
+                  decoration: const InputDecoration(
+                    labelText: 'Periode',
+                    prefixIcon: Icon(Icons.calendar_month_outlined, size: 17),
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'all',
+                      child: Text('Semua periode'),
+                    ),
+                    ...periods.map(
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(
+                          periodLabel(value),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) => setState(() {
+                    selectedPeriod = value ?? 'all';
+                    page = 0;
+                  }),
+                );
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      searchField,
+                      const SizedBox(height: 10),
+                      periodField,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: searchField),
+                    const SizedBox(width: 12),
+                    SizedBox(width: 210, child: periodField),
+                  ],
+                );
+              },
             ),
           ),
           Expanded(
             child: list.isEmpty
                 ? const EmptyState('Belum ada data inspeksi.')
                 : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 8,
+                    ),
                     itemCount: list.length,
                     itemBuilder: (context, index) {
                       final item = list[index];
-                      return Card(
+                      final unit = store.findUnit(item.unitId);
+                      final unitName = unit?.name ?? 'Unit dihapus';
+                      final locationName = unit == null
+                          ? '-'
+                          : store.locationNameFor(unit);
+                      final theme = Theme.of(context);
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(
+                            MacMetrics.cardRadius,
+                          ),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
                         child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
                           title: Text(
-                            store.findUnit(item.unitId)?.name ?? 'Unit dihapus',
+                            unitName,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
                           ),
                           subtitle: Text(
-                            '${dates.format(item.date)} • ${item.findings.length} temuan',
+                            '$locationName • ${dates.format(item.date)} • ${item.findings.length} temuan',
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
                           ),
                           trailing: Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 2,
                             children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: item.isFinalized
+                                      ? Colors.green.withValues(alpha: 0.12)
+                                      : Colors.orange.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  item.isFinalized ? 'SELESAI' : 'DRAFT',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: item.isFinalized
+                                        ? Colors.green.shade700
+                                        : Colors.orange.shade800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
                               IconButton(
-                                tooltip: 'PDF',
+                                tooltip: 'Lihat PDF',
                                 onPressed: () => openPdf(context, item),
                                 icon: const Icon(
-                                  Icons.picture_as_pdf,
-                                  color: Colors.red,
+                                  Icons.picture_as_pdf_outlined,
+                                  color: MacColors.danger,
+                                  size: 20,
                                 ),
                               ),
                               IconButton(
+                                tooltip: 'Edit',
                                 onPressed: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -1315,17 +2334,19 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                         InspectionFormPage(data: item),
                                   ),
                                 ),
-                                icon: const Icon(Icons.edit),
+                                icon: const Icon(Icons.edit_outlined, size: 20),
                               ),
                               IconButton(
+                                tooltip: 'Hapus',
                                 onPressed: () => deleteConfirm(
                                   context,
                                   'inspeksi ini',
                                   () => store.deleteInspection(item.id),
                                 ),
                                 icon: const Icon(
-                                  Icons.delete,
-                                  color: Colors.red,
+                                  Icons.delete_outline,
+                                  color: MacColors.danger,
+                                  size: 20,
                                 ),
                               ),
                             ],
@@ -1335,6 +2356,34 @@ class _InspectionListPageState extends State<InspectionListPage> {
                     },
                   ),
           ),
+          if (totalPages > 1)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    onPressed: page > 0 ? () => setState(() => page--) : null,
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  const SizedBox(width: 16),
+                  Text(
+                    'Halaman ${page + 1} dari $totalPages',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  IconButton(
+                    onPressed: page < totalPages - 1
+                        ? () => setState(() => page++)
+                        : null,
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -1351,14 +2400,30 @@ class InspectionFormPage extends StatefulWidget {
 class _InspectionFormPageState extends State<InspectionFormPage> {
   late Inspection data;
   late TextEditingController notes;
+  late String _savedSnapshot;
   String? selectedSignerId;
+
+  String _snapshot() {
+    final snapshot = data.toJson();
+    snapshot['notes'] = notes.text;
+    snapshot['picSignerId'] = selectedSignerId;
+    return jsonEncode(snapshot);
+  }
+
+  bool get _hasUnsavedChanges => _snapshot() != _savedSnapshot;
+
+  Future<void> _handleNavigation(String value) async {
+    if (_hasUnsavedChanges && !await _confirmDiscardChanges(context)) return;
+    if (context.mounted) _navigateMacMenu(context, value);
+  }
 
   @override
   void initState() {
     super.initState();
-    data = widget.data;
+    data = Inspection.fromJson(widget.data.toJson());
     notes = TextEditingController(text: data.notes);
     selectedSignerId = data.picSignerId;
+    _savedSnapshot = _snapshot();
   }
 
   @override
@@ -1377,28 +2442,58 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
     if (result != null) setState(() => data.date = result);
   }
 
+  Future<bool> saveFormData() async {
+    if (data.unitId.isEmpty) {
+      showInfo(context, 'Pilih unit terlebih dahulu.');
+      return false;
+    }
+    // Data sudah di-clone, hanya update field jika berubah
+    if (data.notes != notes.text) data.notes = notes.text;
+    if (data.picSignerId != selectedSignerId) {
+      data.picSignerId = selectedSignerId;
+    }
+    data.isFinalized = false;
+    final store = StoreScope.of(context);
+    await store.saveInspection(data);
+    _savedSnapshot = _snapshot();
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    return MacScaffold(
-      selected: 'Inspeksi Bulanan',
-      onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Inspeksi Bulanan',
-      subtitle: 'Halaman 1 · Data & Temuan',
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 950),
-            child: Column(
+    return PopScope(
+      canPop: !_hasUnsavedChanges,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final shouldPop = await _confirmDiscardChanges(context);
+        if (shouldPop && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: MacScaffold(
+        selected: 'Inspeksi Bulanan',
+        onSelected: _handleNavigation,
+        title: 'Inspeksi Bulanan',
+        subtitle: 'Halaman 1 · Data & Temuan',
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 950),
+              child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Data Inspeksi',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 12),
-                MacCard(
+                const SectionTitle('Informasi Utama'),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -1406,66 +2501,81 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                           onTap: chooseDate,
                           child: InputDecorator(
                             decoration: const InputDecoration(
-                              labelText: 'Hari / Tanggal',
+                              labelText: 'Hari / Tanggal Inspeksi',
+                              prefixIcon: Icon(Icons.calendar_today, size: 16),
                             ),
-                            child: Text(dates.format(data.date)),
+                            child: Text(
+                              dates.format(data.date),
+                              style: const TextStyle(fontSize: 14),
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 16),
                       Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: data.unitId.isEmpty
-                              ? null
-                              : data.unitId,
-                          decoration: const InputDecoration(
-                            labelText: 'Inspeksi BUJP ke Unit',
+                        child: InkWell(
+                          onTap: () => selectUnit(
+                            context,
+                            store,
+                            data.unitId,
+                            (id) => setState(() => data.unitId = id),
                           ),
-                          items: store.units
-                              .map(
-                                (unit) => DropdownMenuItem(
-                                  value: unit.id,
+                          child: InputDecorator(
+                            decoration: const InputDecoration(
+                              labelText: 'Unit / Lokasi Inspeksi',
+                              prefixIcon: Icon(Icons.business, size: 16),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
                                   child: Text(
-                                    unit.code.isEmpty
-                                        ? unit.name
-                                        : '${unit.name} (${unit.code})',
+                                    data.unitId.isEmpty
+                                        ? 'Pilih Unit / Lokasi'
+                                        : (() {
+                                            final u = store.findUnit(
+                                              data.unitId,
+                                            );
+                                            if (u == null) {
+                                              return 'Unit tidak ditemukan';
+                                            }
+                                            return '${u.name} — ${store.locationNameFor(u)}';
+                                          })(),
+                                    style: const TextStyle(fontSize: 14),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
-                              )
-                              .toList(),
-                          onChanged: (value) =>
-                              setState(() => data.unitId = value ?? ''),
+                                const Icon(Icons.arrow_drop_down, size: 18),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 32),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      'Temuan (maksimal 5)',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                    const SectionTitle('Temuan & Masalah (Maks. 5)'),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: OutlinedButton.icon(
+                        onPressed: data.findings.length >= 5
+                            ? null
+                            : () =>
+                                  setState(() => data.findings.add(Finding())),
+                        icon: const Icon(Icons.add_circle_outline, size: 16),
+                        label: const Text('Tambah Baris'),
                       ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: data.findings.length >= 5
-                          ? null
-                          : () => setState(() => data.findings.add(Finding())),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Tambah baris'),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
                 ...data.findings.asMap().entries.map(
                   (entry) => FindingEditor(
                     index: entry.key,
                     finding: entry.value,
-                    staff: store.staff,
+                    pics: store.pics,
                     onChanged: () => setState(() {}),
                     onRemove: data.findings.length > 1
                         ? () =>
@@ -1473,131 +2583,172 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                         : null,
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
+                const SectionTitle('Catatan Tambahan'),
                 TextField(
                   controller: notes,
-                  maxLines: 5,
+                  maxLines: 4,
                   decoration: const InputDecoration(
-                    labelText: 'Catatan Temuan',
+                    labelText: 'Catatan Umum / Kesimpulan',
                     alignLabelWithHint: true,
                   ),
                 ),
-                const SizedBox(height: 18),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        initialValue: selectedSignerId,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama TTD (PIC)',
-                        ),
-                        selectedItemBuilder: (ctx) => store.staff
-                            .map(
-                              (p) => Text(
-                                '${p.name} - ${p.position.isEmpty ? '-' : p.position}',
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                              ),
-                            )
-                            .toList(),
-                        items: store.staff
-                            .map(
-                              (person) => DropdownMenuItem(
-                                value: person.id,
-                                child: Text(
-                                  '${person.name} - ${person.position.isEmpty ? '-' : person.position}',
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) => setState(() {
-                          selectedSignerId = value;
-                          data.picSignerId = value;
-                        }),
-                      ),
+                const SizedBox(height: 32),
+                const SectionTitle('Otorisasi Laporan'),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Tanda Tangan Digital',
-                            style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: selectedSignerId,
+                          decoration: const InputDecoration(
+                            labelText: 'Penanda Tangan PIC',
+                            prefixIcon: Icon(Icons.person_outline, size: 16),
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Icon(
-                                (store.findStaff(selectedSignerId)?.signature !=
-                                            null ||
-                                        data.signature != null)
-                                    ? Icons.check_circle
-                                    : Icons.info_outline,
-                                size: 16,
-                                color: (store
-                                                .findStaff(selectedSignerId)
-                                                ?.signature !=
-                                            null ||
-                                        data.signature != null)
-                                    ? Colors.green
-                                    : Colors.grey,
+                          selectedItemBuilder: (ctx) => store.staff
+                              .map(
+                                (p) => Text(
+                                  '${p.name} (${p.position.isEmpty ? '-' : p.position})',
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                  style: const TextStyle(fontSize: 14),
+                                ),
+                              )
+                              .toList(),
+                          items: store.staff
+                              .map(
+                                (person) => DropdownMenuItem(
+                                  value: person.id,
+                                  child: Text(
+                                    '${person.name} (${person.position.isEmpty ? '-' : person.position})',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) => setState(() {
+                            selectedSignerId = value;
+                            data.picSignerId = value;
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Status Tanda Tangan Digital',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Icon(
                                   (store
                                                   .findStaff(selectedSignerId)
                                                   ?.signature !=
                                               null ||
                                           data.signature != null)
-                                      ? 'Tanda Tangan tersedia'
-                                      : 'PIC ini belum memiliki Tanda Tangan. Atur di Master Staff.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: (store
+                                      ? Icons.verified_user
+                                      : Icons.report_problem_outlined,
+                                  size: 18,
+                                  color:
+                                      (store
+                                                  .findStaff(selectedSignerId)
+                                                  ?.signature !=
+                                              null ||
+                                          data.signature != null)
+                                      ? Colors.green
+                                      : Colors.orange,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    (store
                                                     .findStaff(selectedSignerId)
                                                     ?.signature !=
                                                 null ||
                                             data.signature != null)
-                                        ? Colors.green
-                                        : Colors.grey,
+                                        ? 'Sertifikat TTD Siap Digunakan'
+                                        : 'TTD Belum Tersedia. Laporan akan tetap valid tapi tanpa verifikasi QR.',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                      color:
+                                          (store
+                                                      .findStaff(
+                                                        selectedSignerId,
+                                                      )
+                                                      ?.signature !=
+                                                  null ||
+                                              data.signature != null)
+                                          ? Colors.green
+                                          : Colors.orange,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 28),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      if (data.unitId.isEmpty) {
-                        showInfo(context, 'Pilih unit terlebih dahulu.');
-                        return;
-                      }
-                      data.notes = notes.text;
-                      data.picSignerId = selectedSignerId;
-                      await store.saveInspection(data);
-                      if (context.mounted) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => DocumentationPage(data: data),
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('Simpan & Lanjut ke Dokumentasi'),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final saved = await saveFormData();
+                          if (saved && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Draft inspeksi tersimpan'),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.save_outlined),
+                        label: const Text('Simpan Draft'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () async {
+                          final saved = await saveFormData();
+                          if (saved && context.mounted) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => DocumentationPage(data: data),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.arrow_forward),
+                        label: const Text('Simpan & Lanjut ke Dokumentasi'),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -1605,14 +2756,15 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 class FindingEditor extends StatelessWidget {
   final int index;
   final Finding finding;
-  final List<Staff> staff;
+  final List<Pic> pics;
   final VoidCallback onChanged;
   final VoidCallback? onRemove;
 
@@ -1620,117 +2772,139 @@ class FindingEditor extends StatelessWidget {
     super.key,
     required this.index,
     required this.finding,
-    required this.staff,
+    required this.pics,
     required this.onChanged,
     required this.onRemove,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: IntrinsicHeight(
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
               width: 24,
               child: Padding(
-                padding: const EdgeInsets.only(top: 16),
+                padding: const EdgeInsets.only(top: 14),
                 child: Text(
                   '${index + 1}.',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.primary,
                   ),
                 ),
               ),
             ),
             Expanded(
-              flex: 4,
+              flex: 5,
               child: TextFormField(
                 initialValue: finding.text,
-                maxLines: 2,
+                expands: true,
+                maxLines: null,
+                minLines: null,
                 style: const TextStyle(fontSize: 13),
-                decoration: const InputDecoration(labelText: 'Temuan'),
+                decoration: const InputDecoration(
+                  labelText: 'Temuan / Masalah',
+                  alignLabelWithHint: true,
+                ),
                 onChanged: (value) {
                   finding.text = value;
                   onChanged();
                 },
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 12),
             Expanded(
               flex: 3,
-              child: DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: staff.any((person) => person.id == finding.picId)
-                    ? finding.picId
-                    : null,
-                style: const TextStyle(fontSize: 13),
-                decoration: const InputDecoration(labelText: 'PIC'),
-                selectedItemBuilder: (ctx) => staff
-                    .map(
-                      (p) => Text(
-                        p.name,
-                        style: const TextStyle(fontSize: 13),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
-                    )
-                    .toList(),
-                items: staff
-                    .map(
-                      (person) => DropdownMenuItem(
-                        value: person.id,
-                        child: Text(
-                          person.name,
-                          style: const TextStyle(fontSize: 13),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  finding.picId = value;
-                  onChanged();
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 3,
-              child: InkWell(
-                onTap: () async {
-                  final result = await showDatePicker(
-                    context: context,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                    initialDate: finding.target ?? DateTime.now(),
-                  );
-                  if (result != null) {
-                    finding.target = result;
-                    onChanged();
-                  }
-                },
-                child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Target'),
-                  child: Text(
-                    finding.target == null
-                        ? 'Pilih'
-                        : dates.format(finding.target!),
+              child: Column(
+                children: [
+                  DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue:
+                        pics.any((person) => person.id == finding.picId)
+                        ? finding.picId
+                        : null,
                     style: const TextStyle(fontSize: 13),
+                    decoration: const InputDecoration(
+                      labelText: 'PIC',
+                      hintText: 'Pilih PIC dari Master PIC',
+                    ),
+                    selectedItemBuilder: (ctx) => pics
+                        .map(
+                          (p) => Text(
+                            p.name,
+                            style: const TextStyle(fontSize: 13),
+                            overflow: TextOverflow.ellipsis,
+                            maxLines: 1,
+                          ),
+                        )
+                        .toList(),
+                    items: pics
+                        .map(
+                          (person) => DropdownMenuItem(
+                            value: person.id,
+                            child: Text(
+                              person.name,
+                              style: const TextStyle(fontSize: 13),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: pics.isEmpty
+                        ? null
+                        : (value) {
+                            finding.picId = value;
+                            onChanged();
+                          },
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    onTap: () async {
+                      final result = await showDatePicker(
+                        context: context,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime(2100),
+                        initialDate: finding.target ?? DateTime.now(),
+                      );
+                      if (result != null) {
+                        finding.target = result;
+                        onChanged();
+                      }
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'Target Selesai',
+                      ),
+                      child: Text(
+                        finding.target == null
+                            ? 'Pilih Tanggal'
+                            : dates.format(finding.target!),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
+            const SizedBox(width: 4),
             IconButton(
               onPressed: onRemove,
               icon: const Icon(
-                Icons.delete_outline,
-                size: 18,
-                color: Colors.red,
+                Icons.remove_circle_outline,
+                size: 20,
+                color: MacColors.danger,
               ),
             ),
           ],
@@ -1749,14 +2923,66 @@ class DocumentationPage extends StatefulWidget {
 
 class _DocumentationPageState extends State<DocumentationPage> {
   late Inspection data;
-  List<String> images = [];
+  late List<String> images;
+  String? legacyComposite;
 
   bool _isDragging = false;
 
+  Future<void> _handleNavigation(String value) async {
+    if (_hasUnsavedChanges() && !await _confirmDiscardChanges(context)) return;
+    if (context.mounted) _navigateMacMenu(context, value);
+  }
+
+  Future<void> _handleBack() async {
+    if (_hasUnsavedChanges() && !await _confirmDiscardChanges(context)) return;
+    if (context.mounted) Navigator.pop(context);
+  }
+
+  bool _hasUnsavedChanges() {
+    final currentImages = images;
+    final originalImages = widget.data.images;
+    if (jsonEncode(currentImages) != jsonEncode(originalImages)) return true;
+    return false;
+  }
+
+  Future<void> _updateCompositeForSave() async {
+    // Migrate any base64 in images to files (hash-based filenames)
+    final migrated = <String>[];
+    for (final img in images) {
+      if (img.length != 64 || !RegExp(r'^[a-fA-F0-9]+$').hasMatch(img)) {
+        // Not a hash, likely base64 or other
+        try {
+          migrated.add(await ImageStorage.saveImage(img));
+        } catch (_) {
+          migrated.add(img);
+        }
+      } else {
+        // Already a hash filename
+        migrated.add(img);
+      }
+    }
+    images = migrated;
+    data.images = List<String>.from(images);
+
+    final source = <String>[];
+    if (legacyComposite != null) {
+      // legacyComposite is base64 or hash; if base64, convert to hash
+      if (legacyComposite!.startsWith('data:image')) {
+        final hash = await ImageStorage.saveImage(legacyComposite!);
+        source.add(hash);
+      } else {
+        source.add(legacyComposite!);
+      }
+    }
+    source.addAll(images);
+    data.compositeImage = await combineImagesToGrid(source);
+  }
+
   Future<void> _addImageBytes(Uint8List bytes) async {
     if (images.length >= 9) return;
+    final hash = await ImageStorage.saveImage(base64Encode(bytes));
     setState(() {
-      images.add(base64Encode(bytes));
+      images.add(hash);
     });
   }
 
@@ -1777,38 +3003,51 @@ class _DocumentationPageState extends State<DocumentationPage> {
   @override
   void initState() {
     super.initState();
-    data = widget.data;
+    data = Inspection.fromJson(widget.data.toJson());
+    images = List<String>.from(data.images);
+    if (images.isEmpty && data.compositeImage.isNotEmpty) {
+      legacyComposite = data.compositeImage;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final unit = store.findUnit(data.unitId)?.name ?? '-';
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-            _pasteImage,
-        const SingleActivator(LogicalKeyboardKey.keyV, meta: true): _pasteImage,
+    return PopScope(
+      canPop: !_hasUnsavedChanges(),
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final shouldPop = await _confirmDiscardChanges(context);
+        if (shouldPop && context.mounted) {
+          Navigator.of(context).pop();
+        }
       },
-      child: Focus(
-        autofocus: true,
-        child: MacScaffold(
-          selected: 'Inspeksi Bulanan',
-          onSelected: (value) => _navigateMacMenu(context, value),
-          title: 'Dokumentasi',
-          subtitle: 'Halaman 2 · Evidence',
-          body: DropTarget(
-            onDragEntered: (detail) => setState(() => _isDragging = true),
-            onDragExited: (detail) => setState(() => _isDragging = false),
-            onDragDone: (detail) {
-              setState(() => _isDragging = false);
-              _addFiles(detail.files);
-            },
-            child: Container(
-              color: _isDragging
-                  ? navy.withValues(alpha: 0.08)
-                  : Colors.transparent,
-              child: SingleChildScrollView(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyV, control: true): _pasteImage,
+          const SingleActivator(LogicalKeyboardKey.keyV, meta: true): _pasteImage,
+          const SingleActivator(LogicalKeyboardKey.escape): _handleBack,
+        },
+        child: Focus(
+          autofocus: true,
+          child: MacScaffold(
+            selected: 'Inspeksi Bulanan',
+            onSelected: _handleNavigation,
+            title: 'Dokumentasi',
+            subtitle: 'Halaman 2 · Evidence',
+            body: DropTarget(
+              onDragEntered: (detail) => setState(() => _isDragging = true),
+              onDragExited: (detail) => setState(() => _isDragging = false),
+              onDragDone: (detail) {
+                setState(() => _isDragging = false);
+                _addFiles(detail.files);
+              },
+              child: Container(
+                color: _isDragging
+                    ? navy.withValues(alpha: 0.08)
+                    : Colors.transparent,
+                child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: Center(
                   child: ConstrainedBox(
@@ -1817,26 +3056,58 @@ class _DocumentationPageState extends State<DocumentationPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SectionTitle('Dokumentasi Inspeksi'),
-                        Text('Hari / Tanggal: ${dates.format(data.date)}'),
-                        Text('Inspeksi BUJP ke Unit: $unit'),
-                        const SizedBox(height: 20),
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Gambar ${images.length}/9 (Drag-drop / Ctrl+V)',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                            Expanded(
+                              child: Text(
+                                'Hari / Tanggal: ${dates.format(data.date)}',
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontSize: 13,
+                                ),
                               ),
                             ),
-                            Row(
+                            Expanded(
+                              child: Text(
+                                'Inspeksi BUJP ke Unit: $unit',
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final heading = Text(
+                              legacyComposite == null
+                                  ? 'Gambar Dokumentasi (${images.length}/9)'
+                                  : 'Dokumentasi lama (gambar gabungan)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            );
+                            final actions = Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
                               children: [
                                 OutlinedButton.icon(
                                   onPressed: images.length >= 9
                                       ? null
                                       : _pasteImage,
-                                  icon: const Icon(Icons.content_paste),
-                                  label: const Text('Paste'),
+                                  icon: const Icon(
+                                    Icons.content_paste,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Paste (Ctrl+V)'),
                                 ),
                                 FilledButton.icon(
                                   onPressed: images.length >= 9
@@ -1858,17 +3129,68 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                               .toList();
                                           await _addFiles(files);
                                         },
-                                  icon: const Icon(Icons.add_photo_alternate),
-                                  label: const Text('Upload Gambar'),
+                                  icon: const Icon(
+                                    Icons.add_photo_alternate_outlined,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Pilih Gambar'),
                                 ),
                               ],
-                            ),
-                          ],
+                            );
+                            if (constraints.maxWidth < 720) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  heading,
+                                  const SizedBox(height: 10),
+                                  actions,
+                                ],
+                              );
+                            }
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [heading, actions],
+                            );
+                          },
                         ),
-                        const SizedBox(height: 12),
-                        if (images.isEmpty)
+                        const SizedBox(height: 16),
+                        if (legacyComposite != null && images.isEmpty)
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(
+                                MacMetrics.cardRadius,
+                              ),
+                              border: Border.all(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .outlineVariant,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: AspectRatio(
+                              aspectRatio: 16 / 9,
+                              child: FutureBuilder<Uint8List>(
+                                future: ImageStorage.loadImage(
+                                  legacyComposite!,
+                                ),
+                                builder: (context, snapshot) {
+                                  if (!snapshot.hasData) {
+                                    return const Center(
+                                      child: CircularProgressIndicator(),
+                                    );
+                                  }
+                                  return Image.memory(
+                                    snapshot.data!,
+                                    fit: BoxFit.cover,
+                                  );
+                                },
+                              ),
+                            ),
+                          )
+                        else if (images.isEmpty)
                           const EmptyState(
-                            'Drop gambar di sini atau paste (Ctrl+V)',
+                            'Belum ada dokumentasi.\nKlik "Pilih Gambar" atau "Paste" dari clipboard.',
                           )
                         else
                           GridView.builder(
@@ -1876,82 +3198,146 @@ class _DocumentationPageState extends State<DocumentationPage> {
                             physics: const NeverScrollableScrollPhysics(),
                             gridDelegate:
                                 const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 260,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  childAspectRatio: 1.25,
+                                  maxCrossAxisExtent: 320,
+                                  crossAxisSpacing: 16,
+                                  mainAxisSpacing: 16,
+                                  childAspectRatio: 1.4,
                                 ),
                             itemCount: images.length,
                             itemBuilder: (context, index) {
-                              return Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  Card(
-                                    clipBehavior: Clip.antiAlias,
-                                    child: Image.memory(
-                                      base64Decode(images[index]),
-                                      fit: BoxFit.cover,
-                                    ),
+                              return Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(
+                                    MacMetrics.cardRadius,
                                   ),
-                                  Positioned(
-                                    right: 4,
-                                    top: 4,
-                                    child: CircleAvatar(
-                                      backgroundColor: Colors.white,
+                                  border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.05,
+                                      ),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    FutureBuilder<Uint8List>(
+                                      future: ImageStorage.loadImage(
+                                        images[index],
+                                      ),
+                                      builder: (context, snapshot) {
+                                        if (!snapshot.hasData) {
+                                          return const Center(
+                                            child: CircularProgressIndicator(),
+                                          );
+                                        }
+                                        return Image.memory(
+                                          snapshot.data!,
+                                          fit: BoxFit.cover,
+                                        );
+                                      },
+                                    ),
+                                    Positioned(
+                                      right: 4,
+                                      top: 4,
                                       child: IconButton(
-                                        padding: EdgeInsets.zero,
-                                        onPressed: () => setState(
-                                          () => images.removeAt(index),
+                                        style: IconButton.styleFrom(
+                                          backgroundColor: Colors.white,
+                                          minimumSize: const Size(24, 24),
+                                          padding: EdgeInsets.zero,
                                         ),
+                                        onPressed: () async {
+                                          setState(
+                                            () => images.removeAt(index),
+                                          );
+                                          await _updateCompositeForSave();
+                                        },
                                         icon: const Icon(
                                           Icons.close,
-                                          color: Colors.red,
-                                          size: 18,
+                                          color: MacColors.danger,
+                                          size: 14,
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               );
                             },
                           ),
-                        const SizedBox(height: 28),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Wrap(
-                            spacing: 12,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  data.compositeImage =
-                                      await combineImagesToGrid(images);
-                                  if (context.mounted) openPdf(context, data);
-                                },
-                                icon: const Icon(Icons.picture_as_pdf),
-                                label: const Text('Preview PDF'),
+                        const SizedBox(height: 32),
+                        const Divider(),
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: _handleBack,
+                              icon: const Icon(Icons.arrow_back, size: 16),
+                              label: const Text('Kembali'),
+                            ),
+                            const SizedBox(width: 12),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await _updateCompositeForSave();
+                                if (context.mounted) openPdf(context, data);
+                              },
+                              icon: const Icon(
+                                Icons.picture_as_pdf_outlined,
+                                size: 16,
                               ),
-                              FilledButton.icon(
-                                onPressed: () async {
-                                  data.compositeImage =
-                                      await combineImagesToGrid(images);
-                                  await store.saveInspection(data);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Inspeksi tersimpan'),
+                              label: const Text('Preview PDF'),
+                            ),
+                            const SizedBox(width: 12),
+                            OutlinedButton.icon(
+                              onPressed: () async {
+                                await _updateCompositeForSave();
+                                data.isFinalized = false;
+                                await store.saveInspection(data);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Draft dokumentasi tersimpan',
                                       ),
-                                    );
-                                    Navigator.popUntil(
-                                      context,
-                                      (route) => route.isFirst,
-                                    );
-                                  }
-                                },
-                                icon: const Icon(Icons.save),
-                                label: const Text('Simpan Inspeksi'),
-                              ),
-                            ],
-                          ),
+                                    ),
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.save_outlined, size: 16),
+                              label: const Text('Simpan Draft'),
+                            ),
+                            const SizedBox(width: 12),
+                            FilledButton.icon(
+                              onPressed: () async {
+                                await _updateCompositeForSave();
+                                data.isFinalized = true;
+                                await store.saveInspection(data);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Inspeksi berhasil disimpan',
+                                      ),
+                                    ),
+                                  );
+                                  Navigator.popUntil(
+                                    context,
+                                    (route) => route.isFirst,
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.save_outlined, size: 16),
+                              label: const Text('Simpan Laporan'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -1962,8 +3348,9 @@ class _DocumentationPageState extends State<DocumentationPage> {
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
 class SectionTitle extends StatelessWidget {
@@ -2080,6 +3467,27 @@ Future<void> deleteConfirm(
   if (result == true) await action();
 }
 
+Future<bool> _confirmDiscardChanges(BuildContext context) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Perubahan Belum Disimpan'),
+      content: const Text('Apakah Anda yakin ingin membuang semua perubahan?'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Buang Perubahan'),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
+}
+
 void showInfo(BuildContext context, String text) {
   showDialog<void>(
     context: context,
@@ -2095,20 +3503,73 @@ void showInfo(BuildContext context, String text) {
   );
 }
 
-Future<String> combineImagesToGrid(List<String> base64Images) async {
-  if (base64Images.isEmpty) return '';
+class ImageStorage {
+  static Future<String> get _localPath async {
+    final directory = await getApplicationSupportDirectory();
+    return directory.path;
+  }
 
-  final decodedImages = base64Images
-      .map((b64) {
-        try {
-          final bytes = base64Decode(b64);
-          return img.decodeImage(bytes);
-        } catch (_) {
-          return null;
-        }
-      })
-      .whereType<img.Image>()
-      .toList();
+  static Future<File> _localFile(String name) async {
+    final path = await _localPath;
+    final dir = Directory(p.join(path, 'images'));
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return File(p.join(dir.path, name));
+  }
+
+  static Future<String> saveImage(String base64Data) async {
+    final bytes = base64Decode(base64Data);
+    final hash = sha256.convert(bytes).toString();
+    final file = await _localFile('$hash.png');
+    if (!await file.exists()) {
+      await file.writeAsBytes(bytes);
+    }
+    return hash;
+  }
+
+  static Future<String?> loadImageFilename(String hash) async {
+    final path = await _localPath;
+    final file = File(p.join(path, 'images', '$hash.png'));
+    if (await file.exists()) {
+      return hash;
+    }
+    return null;
+  }
+
+  static Future<Uint8List> loadImage(String input) async {
+    if (input.length == 64 && RegExp(r'^[a-fA-F0-9]+$').hasMatch(input)) {
+      // Likely hash filename
+      final path = await _localPath;
+      final file = File(p.join(path, 'images', '$input.png'));
+      if (await file.exists()) {
+        return await file.readAsBytes();
+      }
+    }
+    if (input.startsWith('file://')) {
+      final path = input.substring(7);
+      final file = File(path);
+      if (await file.exists()) {
+        return await file.readAsBytes();
+      }
+    }
+    try {
+      return base64Decode(input);
+    } catch (_) {
+      return Uint8List(0);
+    }
+  }
+}
+
+Future<String> combineImagesToGrid(List<String> base64OrPathList) async {
+  if (base64OrPathList.isEmpty) return '';
+
+  final List<img.Image> decodedImages = [];
+  for (final input in base64OrPathList) {
+    try {
+      final bytes = await ImageStorage.loadImage(input);
+      final decoded = img.decodeImage(bytes);
+      if (decoded != null) decodedImages.add(decoded);
+    } catch (_) {}
+  }
 
   if (decodedImages.isEmpty) return '';
 
@@ -2142,12 +3603,12 @@ Future<String> combineImagesToGrid(List<String> base64Images) async {
 
   // One photo: keep full photo ratio and center it on canvas.
   if (totalImages == 1) {
-    const canvasWidth = 1220;
-    const horizontalMargin = 10;
+    const canvasWidth = 1800;
+    const horizontalMargin = 16;
     final resized = fitInside(
       decodedImages[0],
       canvasWidth - horizontalMargin * 2,
-      1400,
+      2200,
     );
     final canvas = img.Image(
       width: canvasWidth,
@@ -2166,10 +3627,25 @@ Future<String> combineImagesToGrid(List<String> base64Images) async {
   // Use equal cells. Odd final photo stays same size as other photos.
   final bool isThreeCol = totalImages >= 7;
   final int cols = isThreeCol ? 3 : 2;
-  final int gridGap = isThreeCol ? 8 : 10;
-  final int cellWidth = isThreeCol ? 400 : 500;
-  final int cellHeight = isThreeCol ? 300 : 350;
-  final int rows = (totalImages + cols - 1) ~/ cols;
+  final int gridGap = isThreeCol ? 16 : 20;
+
+  // Calculate optimal cell size based on largest photo, bounded
+  int maxSourceWidth = 0;
+  int maxSourceHeight = 0;
+  for (final img in decodedImages) {
+    if (img.width > maxSourceWidth) maxSourceWidth = img.width;
+    if (img.height > maxSourceHeight) maxSourceHeight = img.height;
+  }
+
+  // Scale to fit within reasonable bounds while preserving aspect ratio
+  const maxCell = 900;
+  final scale = (maxSourceWidth > maxSourceHeight)
+      ? maxSourceWidth / maxCell
+      : maxSourceHeight / (maxCell * 0.75);
+
+  final cellWidth = (maxSourceWidth / scale).round().clamp(100, maxCell);
+  final cellHeight = (maxSourceHeight / scale).round().clamp(100, (maxCell * 0.75).toInt());
+  final rows = (totalImages + cols - 1) ~/ cols;
   final int canvasWidth = cellWidth * cols + gridGap * (cols + 1);
   final int canvasHeight = cellHeight * rows + gridGap * (rows + 1);
 
@@ -2180,6 +3656,7 @@ Future<String> combineImagesToGrid(List<String> base64Images) async {
     final int row = i ~/ cols;
     final int column = i % cols;
     final int y = gridGap + row * (cellHeight + gridGap);
+
     final resized = fitInside(decodedImages[i], cellWidth, cellHeight);
 
     final bool isLoneLast = totalImages % cols == 1 && i == totalImages - 1;
@@ -2264,6 +3741,11 @@ Future<Uint8List> buildPdf(
       ? (signerStaff?.signature ?? data.signature)
       : null;
 
+  // Pre-load composite image bytes
+  final Uint8List compositeBytes = data.compositeImage.isNotEmpty
+      ? await ImageStorage.loadImage(data.compositeImage)
+      : Uint8List(0);
+
   final n = data.findings.length;
   final rowH = _pdfRowHeight(n);
 
@@ -2281,10 +3763,9 @@ Future<Uint8List> buildPdf(
       final sigBytes = base64Decode(signerSignature);
       final hash = sha256.convert(sigBytes).toString().toUpperCase();
       // Format hash agar mudah dibaca: ABCD EFGH ...
-      final formattedHash = hash.replaceAllMapped(
-        RegExp(r'.{4}'),
-        (match) => '${match.group(0)} ',
-      ).trim();
+      final formattedHash = hash
+          .replaceAllMapped(RegExp(r'.{4}'), (match) => '${match.group(0)} ')
+          .trim();
       qrPayload += 'SHA256: $formattedHash\n';
       if (store.signer != null) {
         qrPayload += 'SERT: ${store.signer!.fingerprint}';
@@ -2309,7 +3790,9 @@ Future<Uint8List> buildPdf(
           width: qrSize,
           height: qrSize,
           child: pw.BarcodeWidget(
-            barcode: pw.Barcode.qrCode(errorCorrectLevel: pw.BarcodeQRCorrectionLevel.high),
+            barcode: pw.Barcode.qrCode(
+              errorCorrectLevel: pw.BarcodeQRCorrectionLevel.high,
+            ),
             data: qrPayload,
             drawText: false,
           ),
@@ -2318,11 +3801,12 @@ Future<Uint8List> buildPdf(
           pw.Container(
             width: qrSize * 0.22,
             height: qrSize * 0.22,
-            decoration: const pw.BoxDecoration(
-              color: PdfColors.white,
-            ),
+            decoration: const pw.BoxDecoration(color: PdfColors.white),
             padding: const pw.EdgeInsets.all(1),
-            child: pw.Image(pw.MemoryImage(store.logoBytes!), fit: pw.BoxFit.contain),
+            child: pw.Image(
+              pw.MemoryImage(store.logoBytes!),
+              fit: pw.BoxFit.contain,
+            ),
           ),
       ],
     );
@@ -2359,7 +3843,7 @@ Future<Uint8List> buildPdf(
 
         for (var index = 0; index < data.findings.length; index++) {
           final finding = data.findings[index];
-          final picStaff = store.findStaff(finding.picId);
+          final picStaff = store.findPic(finding.picId);
           final picText = picStaff == null
               ? ''
               : (picStaff.position.isNotEmpty
@@ -2528,12 +4012,9 @@ Future<Uint8List> buildPdf(
           children: [
             pw.Positioned.fill(child: pageContent),
             if (includeSignature && signerSignature != null)
-              pw.Positioned(
-                left: sigLeft,
-                top: sigTop,
-                child: renderQr(),
-              ),
-            if (includeSignature && (signerName.isNotEmpty || signerSignature != null))
+              pw.Positioned(left: sigLeft, top: sigTop, child: renderQr()),
+            if (includeSignature &&
+                (signerName.isNotEmpty || signerSignature != null))
               pw.Positioned(
                 left: sigSlotLeft,
                 top: sigSlotTop + _sigNameTop,
@@ -2573,21 +4054,21 @@ Future<Uint8List> buildPdf(
             pw.SizedBox(height: 4),
             _pdfInfoRow('2.', 'Inspeksi BUJP ke Unit', unit),
             pw.SizedBox(height: 14),
-            if (data.compositeImage.isEmpty)
-              pw.Expanded(
-                child: pw.Center(
-                  child: pw.Text('Tidak ada gambar dokumentasi.'),
-                ),
-              )
-            else
+            if (compositeBytes.isNotEmpty)
               pw.Container(
                 width: double.infinity,
                 decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
                 padding: const pw.EdgeInsets.all(4),
                 child: pw.Image(
-                  pw.MemoryImage(base64Decode(data.compositeImage)),
+                  pw.MemoryImage(compositeBytes),
                   width: PdfPageFormat.a4.width - 42 * 2 - 8,
                   fit: pw.BoxFit.contain,
+                ),
+              ),
+            if (data.compositeImage.isEmpty)
+              pw.Expanded(
+                child: pw.Center(
+                  child: pw.Text('Tidak ada gambar dokumentasi.'),
                 ),
               ),
           ],
@@ -2642,6 +4123,52 @@ class _PdfPageState extends State<PdfPage> {
     });
   }
 
+  Future<void> _savePdf() async {
+    final unit = widget.store.findUnit(widget.data.unitId)?.name ?? '-';
+    final month = DateFormat('MMMM yyyy', 'id_ID').format(widget.data.date);
+    var base = 'INSPEKSI BUJP $unit $month';
+    base = base.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    var suggestedName = '$base.pdf';
+
+    final result = await FilePicker.platform.saveFile(
+      dialogTitle: 'Simpan PDF',
+      fileName: suggestedName,
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    );
+
+    if (result == null) return;
+
+    final uri = Uri.parse(result);
+    String finalName = suggestedName;
+
+    if (uri.scheme == 'file') {
+      var file = File.fromUri(uri);
+      int counter = 2;
+      while (file.existsSync()) {
+        finalName = '$base $counter.pdf';
+        final dir = p.dirname(uri.path);
+        file = File(p.join(dir, finalName));
+        counter++;
+      }
+      await file.writeAsBytes(_currentBytes);
+    } else {
+      final file = File.fromUri(uri);
+      await file.writeAsBytes(_currentBytes);
+      finalName = suggestedName;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('PDF disimpan: $finalName'),
+        action: SnackBarAction(
+          label: 'Buka',
+          onPressed: () => File.fromUri(uri).open(),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final signer = widget.store.findStaff(widget.data.picSignerId);
@@ -2653,6 +4180,12 @@ class _PdfPageState extends State<PdfPage> {
         onSelected: (value) => _navigateMacMenu(context, value),
         title: 'Preview PDF',
         actions: [
+          OutlinedButton.icon(
+            onPressed: _savePdf,
+            icon: const Icon(Icons.save_alt, size: 16),
+            label: const Text('Simpan PDF'),
+          ),
+          const SizedBox(width: 8),
           Row(
             children: [
               const Text('Tampilkan TTD', style: TextStyle(fontSize: 12)),
@@ -2693,5 +4226,3 @@ class _PdfPageState extends State<PdfPage> {
     );
   }
 }
-
-

@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.0-alpha+1
+
+- PDF: render grid tunggal (bukan per-foto), muat semua foto 1 halaman A4.
+- Grid regenerate otomatis saat foto dihapus dari form.
+- Perbaiki warning unused variable di `_updateCompositeForSave()`.
+
+## v0.3.0-alpha
+
+- Fitur foto: simpan file byte-for-byte ke app storage (hash-based), migrasi base64 otomatis.
+- PDF Render: grid adaptif (mengikuti foto terbesar) tanpa pemotongan (crop), muat 1 halaman A4.
+- Preview: tombol "Simpan PDF" dengan nama file format `INSPEKSI BUJP $UNIT $BULAN TAHUN`.
+- Preview: penomoran otomatis nama file jika sudah ada (` 2`, ` 3`, dst).
+- UI: penyesuaian warna `surfaceContainerHighest` dark theme agar lebih kontras (#232325).
+
 ## v0.2.2-alpha
 
 - Perbaikan build error (missing parenthesis) di halaman Preview PDF.
