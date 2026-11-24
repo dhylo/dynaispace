@@ -5,8 +5,8 @@
 - Flutter 3.13.3, SDK ^3.13.3
 - Dependencies: `pdf ^3.11.3`, `printing ^5.14.2`, `image ^4.2.0`
 - Remote: `https://github.com/dhylo/LAPORAN-KEGIATAN.git`
-- Branch: `main` (current: `work/sig-editor-fix`)
-- Commit: `pending` (v0.3.0-alpha)
+- Branch: `main` (current: `work/v0.5.0-sign`)
+- Commit: `8424036` (v0.3.0-alpha+1)
 - Tag: `v0.3.0-alpha`
 
 ## File structure

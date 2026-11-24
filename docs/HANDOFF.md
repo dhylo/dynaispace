@@ -1,13 +1,13 @@
 # HANDOFF
 
 ## Current branch
-`work/macos-ui` (v0.2.0-alpha, pending merge)
+`work/v0.5.0-sign` (v0.3.0-alpha)
 
 ## Recent commit
-`pending` — `feat(ui): macOS style + Inter font (v0.2.0-alpha)`
+`8424036` — `chore: bump version to v0.3.0-alpha+1, dark theme #232325, add tests`
 
 ## Tag
-`v0.2.0-alpha`
+`v0.3.0-alpha`
 
 ## Status
 - ✅ Merge `work/sig-editor-fix` → `main` done
