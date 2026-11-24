@@ -44,5 +44,9 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Artifacts
+"OUTPUT CONTOH EVIDENCE SLA.pdf"
+analyze_output.txt
+
 # Widget Preview related
 .widget_preview/
