@@ -3808,91 +3808,58 @@ Future<String> combineImagesToGrid(List<String> base64OrPathList) async {
   return base64Encode(img.encodePng(canvas));
 }
 
-/// Lossless, A4-proportioned photo grid for Evidence SLA.
-/// Height follows the Word reference: 6.85 cm for <=6 photos (2 rows x 3 cols),
-/// 4.50 cm for 7-12 photos (3 rows x 4 cols). Column widths come from A4
-/// narrow margins (1.27 cm). Photos are fitted without crop or stretch.
-Future<String> buildSlaPhotoGrid(List<String> hashes) async {
-  if (hashes.isEmpty) return '';
+/// A4-proportioned Evidence SLA photo grid built from ORIGINAL photo bytes.
+///
+/// No re-encoding: the pdf package embeds JPEGs byte-for-byte, which also
+/// avoids failures from the `image` decoder on clipboard photos. Heights
+/// follow the Word reference: 6.85 cm for <=6 photos (2 rows x 3 cols),
+/// 4.50 cm for 7-12 photos (3 rows x 4 cols). Margin narrow = 1.27 cm.
+pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
+  const double ptPerCm = 28.3464567;
+  final double usableWidth = PdfPageFormat.a4.width - 36 * 2;
 
-  final decoded = <img.Image>[];
-  for (final hash in hashes) {
-    try {
-      final bytes = await ImageStorage.loadImage(hash);
-      final image = img.decodeImage(bytes);
-      if (image != null) decoded.add(image);
-    } catch (_) {}
-  }
-  if (decoded.isEmpty) return '';
-
-  const double pxPerCm = 100;
-  const double pageWidthCm = 21.0;
-  const double marginCm = 1.27; // Word "Narrow"
-  final double usableCm = pageWidthCm - 2 * marginCm; // 18.46 cm
-
-  final bool threeRows = decoded.length > 6;
+  final bool threeRows = photos.length > 6;
   final int cols = threeRows ? 4 : 3;
-  final int rows = threeRows ? 3 : 2;
-  final double rowHeightCm = threeRows ? 4.50 : 6.85;
+  final double rowHeight = (threeRows ? 4.50 : 6.85) * ptPerCm;
+  final double cellWidth = usableWidth / cols;
 
-  final int canvasWidth = (usableCm * pxPerCm).round();
-  final int rowHeightPx = (rowHeightCm * pxPerCm).round();
-  final int canvasHeight = rowHeightPx * rows;
+  final int occupiedRows = (photos.length + cols - 1) ~/ cols;
+  final int lastRowCount = photos.length - (occupiedRows - 1) * cols;
+  final int leftoverIndex = lastRowCount == 1 ? photos.length - 1 : -1;
 
-  img.Image fitInside(img.Image source, int boxW, int boxH) {
-    final aspect = source.width / source.height;
-    var w = boxW;
-    var h = (boxW / aspect).round();
-    if (h > boxH) {
-      h = boxH;
-      w = (boxH * aspect).round();
+  final rows = <pw.Widget>[];
+  for (var start = 0; start < photos.length; start += cols) {
+    final end = start + cols > photos.length ? photos.length : start + cols;
+    final cells = <pw.Widget>[];
+    for (var i = start; i < end; i++) {
+      final bool isLeftover = i == leftoverIndex;
+      cells.add(
+        pw.SizedBox(
+          width: isLeftover ? usableWidth * 2 / 3 : cellWidth,
+          height: rowHeight,
+          child: pw.Image(
+            pw.MemoryImage(photos[i]),
+            fit: pw.BoxFit.contain,
+          ),
+        ),
+      );
     }
-    w = w.clamp(1, boxW);
-    h = h.clamp(1, boxH);
-    if (w == source.width && h == source.height) return source;
-    return img.copyResize(
-      source,
-      width: w,
-      height: h,
-      interpolation: img.Interpolation.cubic,
+    rows.add(
+      pw.SizedBox(
+        width: usableWidth,
+        height: rowHeight,
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: cells,
+        ),
+      ),
     );
   }
 
-  final canvas = img.Image(width: canvasWidth, height: canvasHeight);
-  img.fill(canvas, color: img.ColorRgb8(255, 255, 255));
-
-  final int occupiedRows = (decoded.length + cols - 1) ~/ cols;
-  final int lastRowCount = decoded.length - (occupiedRows - 1) * cols;
-  final int leftoverIndex = lastRowCount == 1 ? decoded.length - 1 : -1;
-
-  for (var i = 0; i < decoded.length; i++) {
-    final int row = i ~/ cols;
-    final int col = i % cols;
-    final bool isLeftover = i == leftoverIndex;
-
-    final int cellX = (col * usableCm / cols * pxPerCm).round();
-    final int cellW = col == cols - 1
-        ? canvasWidth - cellX
-        : ((col + 1) * usableCm / cols * pxPerCm).round() - cellX;
-
-    // A lone last photo takes exactly 2/3 of the row width and stays left-aligned.
-    final int boxW = isLeftover ? (usableCm * 2 / 3 * pxPerCm).round() : cellW;
-    final int boxX = isLeftover ? 0 : cellX;
-
-    final resized = fitInside(decoded[i], boxW, rowHeightPx);
-    // First photo hugs the left margin; last one hugs the right margin;
-    // middle photos are centred inside their column.
-    final int x = (col == 0 || isLeftover)
-        ? 0
-        : (col == cols - 1
-            ? canvasWidth - resized.width
-            : boxX + (boxW - resized.width) ~/ 2);
-    final int y = row * rowHeightPx + (rowHeightPx - resized.height) ~/ 2;
-
-    img.compositeImage(canvas, resized, dstX: x, dstY: y);
-  }
-
-  return base64Encode(img.encodePng(canvas));
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: rows,
+  );
 }
 
 Future<void> openPdf(BuildContext context, Inspection inspection) async {
@@ -3963,15 +3930,48 @@ Future<Uint8List> buildPdf(
       ? (signerStaff?.signature ?? data.signature)
       : null;
 
-  // Pre-load composite image bytes. Rebuild from the source photos so a stale
-  // or invalid stored composite cannot make the documentation page blank.
-  Uint8List compositeBytes = Uint8List(0);
-  if (data.images.isNotEmpty) {
-    final grid = await combineImagesToGrid(data.images);
-    if (grid.isNotEmpty) compositeBytes = await ImageStorage.loadImage(grid);
+  // Pre-load original photo bytes. The pdf package embeds JPEGs byte-for-byte,
+  // so no re-encoding (and no fragile `image` decode) is needed here.
+  final photoBytes = <Uint8List>[];
+  for (final hash in data.images) {
+    if (await ImageStorage.loadImageFilename(hash) == null) continue;
+    final bytes = await ImageStorage.loadImage(hash);
+    if (bytes.isNotEmpty) photoBytes.add(bytes);
   }
-  if (compositeBytes.isEmpty && data.compositeImage.isNotEmpty) {
-    compositeBytes = await ImageStorage.loadImage(data.compositeImage);
+  // Legacy data may only have a pre-built composite.
+  Uint8List legacyBytes = Uint8List(0);
+  if (photoBytes.isEmpty && data.compositeImage.isNotEmpty) {
+    legacyBytes = await ImageStorage.loadImage(data.compositeImage);
+  }
+
+  // Lay out the original photos directly in the PDF widget tree.
+  final docRows = <pw.Widget>[];
+  if (photoBytes.isNotEmpty) {
+    final cols = photoBytes.length >= 7 ? 3 : 2;
+    final cellW = (PdfPageFormat.a4.width - 42 * 2 - 8) / cols - 6;
+    final rowH = cols == 3 ? 130.0 : 180.0;
+    for (var i = 0; i < photoBytes.length; i += cols) {
+      final end = i + cols > photoBytes.length ? photoBytes.length : i + cols;
+      docRows.add(
+        pw.SizedBox(
+          height: rowH,
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              for (var j = i; j < end; j++)
+                pw.SizedBox(
+                  width: cellW,
+                  height: rowH,
+                  child: pw.Image(
+                    pw.MemoryImage(photoBytes[j]),
+                    fit: pw.BoxFit.contain,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
   }
 
   final n = data.findings.length;
@@ -4282,18 +4282,25 @@ Future<Uint8List> buildPdf(
             pw.SizedBox(height: 4),
             _pdfInfoRow('2.', 'Inspeksi BUJP ke Unit', unit),
             pw.SizedBox(height: 14),
-            if (compositeBytes.isNotEmpty)
+            if (photoBytes.isNotEmpty)
+              pw.Container(
+                width: double.infinity,
+                decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
+                padding: const pw.EdgeInsets.all(4),
+                child: pw.Column(children: docRows),
+              )
+            else if (legacyBytes.isNotEmpty)
               pw.Container(
                 width: double.infinity,
                 decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
                 padding: const pw.EdgeInsets.all(4),
                 child: pw.Image(
-                  pw.MemoryImage(compositeBytes),
+                  pw.MemoryImage(legacyBytes),
                   width: PdfPageFormat.a4.width - 42 * 2 - 8,
                   fit: pw.BoxFit.contain,
                 ),
               ),
-            if (compositeBytes.isEmpty)
+            if (photoBytes.isEmpty && legacyBytes.isEmpty)
               pw.Expanded(
                 child: pw.Center(
                   child: pw.Text('Tidak ada gambar dokumentasi.'),
@@ -4965,19 +4972,12 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     // Points Pages
     for (var i = 0; i < widget.data.points.length; i++) {
       final p = widget.data.points[i];
-      Uint8List? gridBytes;
+      final photoBytes = <Uint8List>[];
       if (!p.noActivity && p.fotos.isNotEmpty) {
-        final paths = <String>[];
         for (final hash in p.fotos) {
-          final path = await ImageStorage.loadImageFilename(hash);
-          if (path != null) paths.add(path);
-        }
-        if (paths.isNotEmpty) {
-          // Lossless A4 grid: base64 PNG -> original bytes.
-          final gridBase64 = await buildSlaPhotoGrid(paths);
-          if (gridBase64.isNotEmpty) {
-            gridBytes = await ImageStorage.loadImage(gridBase64);
-          }
+          if (await ImageStorage.loadImageFilename(hash) == null) continue;
+          final bytes = await ImageStorage.loadImage(hash);
+          if (bytes.isNotEmpty) photoBytes.add(bytes);
         }
       }
 
@@ -5005,14 +5005,8 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
                     ),
                   ),
                 )
-              else if (gridBytes != null)
-                pw.Center(
-                  child: pw.Image(
-                    pw.MemoryImage(gridBytes),
-                    width: PdfPageFormat.a4.width - 36 * 2,
-                    fit: pw.BoxFit.contain,
-                  ),
-                )
+              else if (photoBytes.isNotEmpty)
+                pw.Center(child: buildSlaPhotoGridWidget(photoBytes))
               else
                 pw.Center(
                   child: pw.Text('BELUM ADA FOTO', style: pw.TextStyle(font: font, color: PdfColors.grey)),

@@ -10,8 +10,8 @@
 - Semua halaman PDF dan preview dipaksa A4 (`pageFormat`/`initialPageFormat: PdfPageFormat.a4`).
 - Grid foto SLA mengikuti layout Word: 1–6 foto = 2 baris × 3 kolom tinggi 6,85 cm; 7–12 foto = 3 baris × 4 kolom tinggi 4,50 cm; foto pertama rapat margin kiri, terakhir rapat margin kanan; sisa satu foto melebar 2/3 dari baris atas.
 - Nama file PDF: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` dengan auto-increment jika sudah ada.
-- Foto di PDF dirender lossless via `ImageStorage.loadImage(base64)` → `pw.MemoryImage`, identik dengan alur inspeksi (tanpa kompresi JPEG). Lebar gambar grid dieksplisitkan agar tidak terpotong di halaman A4 (perbaikan bug 2 foto hanya tampil 1).
-- Inspeksi: grid dokumentasi dibangun ulang dari `data.images` saat render PDF (fallback ke `compositeImage` lama) — perbaiki preview kosong meski thumbnail foto sudah muncul; pesan "Tidak ada gambar dokumentasi." kini muncul jika memang tidak ada byte gambar.
+- Foto ditanam ke PDF **langsung dari byte asli** (`pw.MemoryImage(byteAsli)`), tanpa decode/encode ulang via `image`. `pdf` menanam JPEG byte-for-byte — perbaikan bug foto clipboard tertentu yang thumbnail-nya muncul tapi PDF-nya kosong, sekaligus menjamin tidak ada kompresi.
+- Inspeksi & SLA: grid dibangun di widget tree PDF, bukan lagi dari `combineImagesToGrid()`; fallback `compositeImage` hanya untuk data lama yang `images`-nya kosong. Pesan "Tidak ada gambar dokumentasi." muncul jika memang tidak ada byte gambar.
 - Inspeksi: migrasi `legacyComposite` (`data:image/...`) tidak lagi menggagalkan pembuatan grid; file picker ada fallback baca dari `path` saat `bytes == null`.
 - Perbaikan build Android: `compileSdk = 36`, `file_picker ^10.3.0`, AGP 9.0 deprecated API cleanup.
 
