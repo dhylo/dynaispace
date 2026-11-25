@@ -6,7 +6,7 @@
 - Dependencies: `pdf ^3.11.3`, `printing ^5.14.2`, `image ^4.2.0`
 - Remote: `https://github.com/dhylo/LAPORAN-KEGIATAN.git`
 - Branch: `main` (current: `work/v0.5.0-sign`)
-- Commit: `fix(pdf): enforce .pdf extension on saved reports (v0.4.0-alpha)`
+- Commit: `fix(pdf): open saved PDF with OS default app (v0.4.0-alpha)`
 - Tag: `v0.4.0-alpha` (pending tag)
 
 ## File structure
@@ -29,7 +29,7 @@
 - Grid SLA (`buildSlaPhotoGridWidget()`): ≤6 foto → 2×3 tinggi 6,85 cm; 7–12 → 3×4 tinggi 4,50 cm; margin narrow 1,27 cm; foto pertama/terakhir rapat margin; sisa satu foto 2/3 lebar baris.
 - Toolbar preview: **Simpan PDF** saja; Print dari tombol bawaan `PdfPreview` (`allowPrinting: true`).
 - Grid inspeksi portrait: 2 foto = 1 baris × 2; 3 foto = 1 baris × 3; 4 foto = 2 + 2; 5 foto = 3 + 2; ≥6 = 3 per baris. Gap 1 cm, contain, tinggi kotak mengikuti konten (tanpa blank bawah).
-- Simpan PDF inspeksi: `saveFile(bytes: _currentBytes)` — plugin menulis ke folder pilihan user; tanpa `Uri.parse`/auto-increment. Ekstensi `.pdf` dipaksa setelah dialog (rename dengan nama unik). SLA masih simpan ke folder internal app.
+- Simpan PDF inspeksi: `saveFile(bytes: _currentBytes)` — plugin menulis ke folder pilihan user; tanpa `Uri.parse`/auto-increment. Ekstensi `.pdf` dipaksa setelah dialog (rename dengan nama unik). Tombol Buka → `Process.start` (explorer/open/xdg-open). SLA masih simpan ke folder internal app.
 - Aturan foto: `pw.MemoryImage(byteAsli)` langsung di widget tree PDF — tanpa re-encode (`combineImagesToGrid`/`encodeJpg`). `pdf` menanam JPEG byte-for-byte; menghindari gagal decode foto clipboard.
 
 ## Core data model

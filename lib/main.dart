@@ -4451,6 +4451,20 @@ class _PdfPageState extends State<PdfPage> {
     });
   }
 
+  Future<void> _openSavedFile(String path) async {
+    try {
+      if (Platform.isWindows) {
+        await Process.start('explorer.exe', [path]);
+      } else if (Platform.isMacOS) {
+        await Process.start('open', [path]);
+      } else if (Platform.isLinux) {
+        await Process.start('xdg-open', [path]);
+      }
+    } catch (_) {
+      // Gagal membuka tidak boleh mengganggu aplikasi.
+    }
+  }
+
   Future<void> _savePdf() async {
     final unit = widget.store.findUnit(widget.data.unitId)?.name ?? '-';
     final month = DateFormat('MMMM yyyy', 'id_ID').format(widget.data.date);
@@ -4498,7 +4512,7 @@ class _PdfPageState extends State<PdfPage> {
         action: canOpen
             ? SnackBarAction(
                 label: 'Buka',
-                onPressed: () => savedFile.open(),
+                onPressed: () => _openSavedFile(savedPath),
               )
             : null,
       ),

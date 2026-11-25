@@ -19,6 +19,7 @@
 - Nama file PDF SLA: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf`, auto-increment ` 2`, ` 3`, ...
 - Simpan PDF inspeksi: serahkan penulisan ke `FilePicker.platform.saveFile(bytes: _currentBytes)`. `Uri.parse(result)` tidak dipakai karena path Windows (`C:\...`) terbaca sebagai scheme URI; `bytes` juga wajib di Android/iOS. Auto-increment inspeksi dihapus — overwrite dikonfirmasi dialog desktop. Tombol "Buka" hanya muncul jika file hasil nyata ada (tidak ada di `content://` Android).
 - Windows `saveFile` tidak menyetel `lpstrDefExt`, jadi nama yang diketik user tanpa `.pdf` disimpan tanpa ekstensi. Setelah dialog, jika `p.extension(result) != '.pdf'`, file direname ke `.pdf` (dengan suffix ` 2`, ` 3` bila bentrok); SnackBar memakai nama final.
+- Tombol "Buka" memakai `Process.start` ke aplikasi default OS, bukan `File.open()` (`dart:io` `File.open()` hanya membuka `RandomAccessFile`, jadi tidak ada aksi yang terlihat). Perlu `dart:io` sudah di-import; tanpa `url_launcher`.
 
 ## v0.3.0-alpha
 
