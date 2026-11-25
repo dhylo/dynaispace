@@ -4002,35 +4002,15 @@ Future<Uint8List> buildPdf(
       ];
     }
 
-    final landscapeLayout = portraitCount <= n / 2;
-    if (landscapeLayout) {
-      if (n <= 2) return [chunk];
-      if (n == 3) return [[chunk[0], chunk[1]], [chunk[2]]];
-      final rows = <List<pw.MemoryImage>>[];
-      for (var i = 0; i < n; i += 3) {
-        rows.add(chunk.sublist(i, i + 3 > n ? n : i + 3));
-      }
-      return rows;
-    }
-
-    // Portrait: satu foto per baris supaya ukurannya maksimal.
-    if (n == 1) return [chunk];
-    if (n == 2) return [[chunk[0]], [chunk[1]]];
-    if (n == 3) return [[chunk[0]], [chunk[1]], [chunk[2]]];
-    if (n == 4) {
+    // Landscape dan portrait ≤3 foto: semua berdampingan dalam satu baris.
+    if (n <= 3) return [chunk];
+    if (n == 4 && portraitCount > n / 2) {
       return [
-        [chunk[0]],
-        [chunk[1]],
-        [chunk[2]],
-        [chunk[3]],
+        [chunk[0], chunk[1]],
+        [chunk[2], chunk[3]],
       ];
     }
-    if (n == 5) {
-      return [
-        [chunk[0], chunk[1], chunk[2]],
-        [chunk[3], chunk[4]],
-      ];
-    }
+    // 5 foto → 3 + 2; lebih dari itu → 3 foto per baris.
     final rows = <List<pw.MemoryImage>>[];
     for (var i = 0; i < n; i += 3) {
       rows.add(chunk.sublist(i, i + 3 > n ? n : i + 3));

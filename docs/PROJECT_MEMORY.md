@@ -6,7 +6,7 @@
 - Dependencies: `pdf ^3.11.3`, `printing ^5.14.2`, `image ^4.2.0`
 - Remote: `https://github.com/dhylo/LAPORAN-KEGIATAN.git`
 - Branch: `main` (current: `work/v0.5.0-sign`)
-- Commit: `fix(pdf): portrait row layout and full-height grid (v0.4.0-alpha)`
+- Commit: `fix(pdf): side-by-side portrait rows for 2-4 photos (v0.4.0-alpha)`
 - Tag: `v0.4.0-alpha` (pending tag)
 
 ## File structure
@@ -28,7 +28,7 @@
 - PDF: 1 point = 1 halaman A4 + halaman judul A4; nama `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` (auto-increment).
 - Grid SLA (`buildSlaPhotoGridWidget()`): ≤6 foto → 2×3 tinggi 6,85 cm; 7–12 → 3×4 tinggi 4,50 cm; margin narrow 1,27 cm; foto pertama/terakhir rapat margin; sisa satu foto 2/3 lebar baris.
 - Toolbar preview: **Simpan PDF** saja; Print dari tombol bawaan `PdfPreview` (`allowPrinting: true`).
-- Grid inspeksi portrait: 2/3/4 foto = 1 foto per baris; 5 foto = 3 + 2; ≥6 = 3 per baris. Gap 1 cm, contain, tinggi kotak mengikuti konten (tanpa blank bawah).
+- Grid inspeksi portrait: 2 foto = 1 baris × 2; 3 foto = 1 baris × 3; 4 foto = 2 + 2; 5 foto = 3 + 2; ≥6 = 3 per baris. Gap 1 cm, contain, tinggi kotak mengikuti konten (tanpa blank bawah).
 - Aturan foto: `pw.MemoryImage(byteAsli)` langsung di widget tree PDF — tanpa re-encode (`combineImagesToGrid`/`encodeJpg`). `pdf` menanam JPEG byte-for-byte; menghindari gagal decode foto clipboard.
 
 ## Core data model
