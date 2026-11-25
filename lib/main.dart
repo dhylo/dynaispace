@@ -215,6 +215,55 @@ class App extends StatelessWidget {
             darkTheme: macDarkTheme(),
             themeMode: store.themeMode,
             home: const HomePage(),
+            builder: (context, child) => Stack(
+              children: [
+                child ?? const SizedBox.shrink(),
+                if (store.isBusy)
+                  const Positioned.fill(child: _BusyOverlay()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BusyOverlay extends StatelessWidget {
+  const _BusyOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      color: Colors.black.withValues(alpha: 0.35),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 18,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Memproses...',
+                style: TextStyle(fontSize: 13, color: colors.onSurface),
+              ),
+            ],
           ),
         ),
       ),
@@ -593,8 +642,23 @@ class AppStore extends ChangeNotifier {
   List<SlaEvidence> slaEvidences = [];
   String companyName = 'PT. TAMESTI PALIKSSA SEJAHTERA';
   ThemeMode themeMode = ThemeMode.system;
+  int _busyCount = 0;
+  bool get isBusy => _busyCount > 0;
 
   AppStore(this.prefs);
+
+  /// Menampilkan overlay loading global selama [action] berjalan.
+  /// Aman untuk dipanggil bertingkat (counter, bukan bool).
+  Future<T> runBusy<T>(Future<T> Function() action) async {
+    _busyCount++;
+    notifyListeners();
+    try {
+      return await action();
+    } finally {
+      _busyCount--;
+      notifyListeners();
+    }
+  }
 
   Future<void> load() async {
     final unitData = prefs.getString('units');
@@ -699,7 +763,7 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
-  Future<void> saveAll() async {
+  Future<void> saveAll() => runBusy(() async {
     await prefs.setString(
       'units',
       jsonEncode(units.map((e) => e.toJson()).toList()),
@@ -726,7 +790,7 @@ class AppStore extends ChangeNotifier {
     );
     await prefs.setString('companyName', companyName);
     notifyListeners();
-  }
+  });
 
   Future<void> saveLocation(Location value) async {
     locations.removeWhere((item) => item.id == value.id);
@@ -2400,13 +2464,47 @@ class _InspectionListPageState extends State<InspectionListPage> {
                             color: theme.colorScheme.outlineVariant,
                           ),
                         ),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          title: Text(
-                            unitName,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Container(
+                              margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    unitName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '$locationName • ${dates.format(item.date)} • ${item.findings.length} temuan',
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 4,
+                              ),
+                              title: Text(
+                                unitName,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
@@ -2481,6 +2579,8 @@ class _InspectionListPageState extends State<InspectionListPage> {
                               ),
                             ],
                           ),
+                        ),
+                          ],
                         ),
                       );
                     },
@@ -3057,6 +3157,30 @@ class _DocumentationPageState extends State<DocumentationPage> {
   String? legacyComposite;
 
   bool _isDragging = false;
+  bool _saving = false;
+
+  Future<void> _saveDoc(bool finalize) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final store = StoreScope.of(context);
+    try {
+      await _updateCompositeForSave();
+      data.isFinalized = finalize;
+      await store.saveInspection(data);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            finalize ? 'Inspeksi berhasil disimpan' : 'Draft dokumentasi tersimpan',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      if (finalize) Navigator.popUntil(context, (route) => route.isFirst);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   Future<void> _handleNavigation(String value) async {
     if (_hasUnsavedChanges() && !await _confirmDiscardChanges(context)) return;
@@ -3432,45 +3556,33 @@ class _DocumentationPageState extends State<DocumentationPage> {
                             ),
                             const SizedBox(width: 12),
                             OutlinedButton.icon(
-                              onPressed: () async {
-                                await _updateCompositeForSave();
-                                data.isFinalized = false;
-                                await store.saveInspection(data);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Draft dokumentasi tersimpan',
+                              onPressed: _saving ? null : () => _saveDoc(false),
+                              icon: _saving
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
                                       ),
-                                    ),
-                                  );
-                                }
-                              },
-                              icon: const Icon(Icons.save_outlined, size: 16),
-                              label: const Text('Simpan Draft'),
+                                    )
+                                  : const Icon(Icons.save_outlined, size: 16),
+                              label: Text(_saving ? 'Menyimpan...' : 'Simpan Draft'),
                             ),
                             const SizedBox(width: 12),
                             FilledButton.icon(
-                              onPressed: () async {
-                                await _updateCompositeForSave();
-                                data.isFinalized = true;
-                                await store.saveInspection(data);
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Inspeksi berhasil disimpan',
+                              onPressed: _saving ? null : () => _saveDoc(true),
+                              icon: _saving
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
                                       ),
-                                    ),
-                                  );
-                                  Navigator.popUntil(
-                                    context,
-                                    (route) => route.isFirst,
-                                  );
-                                }
-                              },
-                              icon: const Icon(Icons.save_outlined, size: 16),
-                              label: const Text('Simpan Laporan'),
+                                    )
+                                  : const Icon(Icons.save_outlined, size: 16),
+                              label: Text(
+                                _saving ? 'Menyimpan...' : 'Simpan Laporan',
+                              ),
                             ),
                           ],
                         ),
@@ -4434,6 +4546,7 @@ class PdfPage extends StatefulWidget {
 class _PdfPageState extends State<PdfPage> {
   int _rev = 0;
   late Uint8List _currentBytes;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -4443,7 +4556,9 @@ class _PdfPageState extends State<PdfPage> {
 
   Future<void> _toggleSignature(bool show) async {
     widget.data.showSignature = show;
-    final bytes = await buildPdf(widget.data, widget.store);
+    final bytes = await widget.store.runBusy(
+      () => buildPdf(widget.data, widget.store),
+    );
     await widget.store.saveInspection(widget.data);
     setState(() {
       _currentBytes = bytes;
@@ -4466,6 +4581,16 @@ class _PdfPageState extends State<PdfPage> {
   }
 
   Future<void> _savePdf() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await _savePdfInner();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _savePdfInner() async {
     final unit = widget.store.findUnit(widget.data.unitId)?.name ?? '-';
     final month = DateFormat('MMMM yyyy', 'id_ID').format(widget.data.date);
     var base = 'INSPEKSI BUJP $unit $month';
@@ -4509,10 +4634,12 @@ class _PdfPageState extends State<PdfPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('PDF disimpan: $savedName'),
+        duration: const Duration(seconds: 3),
         action: canOpen
             ? SnackBarAction(
                 label: 'Buka',
-                onPressed: () => _openSavedFile(savedPath),
+                onPressed: () =>
+                    widget.store.runBusy(() => _openSavedFile(savedPath)),
               )
             : null,
       ),
@@ -4531,9 +4658,15 @@ class _PdfPageState extends State<PdfPage> {
         title: 'Preview PDF',
         actions: [
           OutlinedButton.icon(
-            onPressed: _savePdf,
-            icon: const Icon(Icons.save_alt, size: 16),
-            label: const Text('Simpan PDF'),
+            onPressed: _saving ? null : _savePdf,
+            icon: _saving
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save_alt, size: 16),
+            label: Text(_saving ? 'Menyimpan...' : 'Simpan PDF'),
           ),
           const SizedBox(width: 8),
           Row(
@@ -4703,6 +4836,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   final _dirty = ValueNotifier(false);
   int? _activePointIndex;
   int? _draggingPointIndex;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -4716,6 +4850,16 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   void _markDirty() => _dirty.value = true;
 
   Future<void> _save() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await _saveInner();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _saveInner() async {
     if (_locController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Lokasi diperlukan')),
@@ -4988,8 +5132,14 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
           ValueListenableBuilder<bool>(
             valueListenable: _dirty,
             builder: (ctx, dirty, _) => IconButton(
-              icon: const Icon(Icons.save),
-              onPressed: dirty ? _save : null,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save),
+              onPressed: (dirty && !_saving) ? _save : null,
               tooltip: 'Simpan',
             ),
           ),
@@ -5049,6 +5199,7 @@ class SlaPdfPage extends StatefulWidget {
 
 class _SlaPdfPageState extends State<SlaPdfPage> {
   Uint8List? _pdfBytes;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -5137,7 +5288,16 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
   }
 
   Future<void> _savePdf() async {
-    if (_pdfBytes == null) return;
+    if (_saving || _pdfBytes == null) return;
+    setState(() => _saving = true);
+    try {
+      await _savePdfInner();
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _savePdfInner() async {
     final baseName = 'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}';
     var fileName = '$baseName.pdf';
     var counter = 2;
@@ -5150,7 +5310,10 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     await file.writeAsBytes(_pdfBytes!);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('PDF tersimpan: $fileName')),
+        SnackBar(
+        content: Text('PDF tersimpan: $fileName'),
+        duration: const Duration(seconds: 3),
+      ),
       );
     }
   }
@@ -5163,9 +5326,15 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       title: 'Preview PDF Evidence SLA',
       actions: [
         OutlinedButton.icon(
-          onPressed: _pdfBytes != null ? _savePdf : null,
-          icon: const Icon(Icons.save_alt, size: 16),
-          label: const Text('Simpan PDF'),
+          onPressed: (_pdfBytes != null && !_saving) ? _savePdf : null,
+          icon: _saving
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save_alt, size: 16),
+          label: Text(_saving ? 'Menyimpan...' : 'Simpan PDF'),
         ),
         const SizedBox(width: 16),
       ],

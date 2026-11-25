@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- Loading feedback: `AppStore.runBusy()` memakai counter (bukan bool) supaya aman bertingkat; `App.build` menaruh `_BusyOverlay` lewat `MaterialApp.builder` agar `Theme.of`/`MediaQuery` tersedia. `saveAll()` dibungkus `runBusy` sehingga semua proses simpan otomatis menampilkan overlay. Aksi cepat memakai spinner inline + tombol disabled.
+- SnackBar Simpan PDF memakai `duration: const Duration(seconds: 3)` supaya tidak menempel permanen.
+- Badge daftar Inspeksi ditambahkan sebagai `Column` di dalam kartu ListTile (badge + ListTile lama), memakai `surfaceContainerHighest` agar mengikuti tema.
 - Evidence SLA Bulanan memakai model terpisah (`SlaEvidence` → `SlaPoint`), bukan `Inspection`, agar 11 judul point bersifat tetap.
 - Judul point tidak bisa diubah user; yang bisa diedit: lokasi, bulan, status "Tidak ada kegiatan", dan foto.
 - Toggle "Tidak ada kegiatan" memakai checkbox manual (bukan deteksi otomatis dari foto kosong).

@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- UI: notifikasi **Simpan PDF** (Inspeksi & SLA) auto-close dalam 3 detik.
+- UI: daftar Inspeksi mendapat badge lokasi + tanggal (nama unit tebal, baris `lokasi • tanggal • n temuan`) di dalam kartu; teks lama tetap ada.
+- UI: feedback loading — overlay global "Memproses..." untuk proses async (via `AppStore.runBusy`, juga dipakai `saveAll()`), spinner inline pada tombol Simpan PDF, Simpan Draft/Laporan, dan Simpan form SLA. Tombol **Buka** memakai overlay singkat saat meluncurkan aplikasi default.
 - Fitur baru: **Evidence SLA Bulanan** — laporan 11 point tetap, satu point per halaman PDF + halaman judul.
 - Data model terpisah: `SlaEvidence` → `SlaPoint` (11 judul tetap), disimpan di `AppStore.slaEvidences` (prefs key `slaEvidences`).
 - Form Evidence SLA: edit lokasi, bulan, toggle "Tidak ada kegiatan", dan foto per point (maks. 12 foto/point).
