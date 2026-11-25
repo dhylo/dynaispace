@@ -7,7 +7,9 @@
 - UI: feedback loading — overlay global "Memproses..." untuk proses async (via `AppStore.runBusy`, juga dipakai `saveAll()`), spinner inline pada tombol Simpan PDF, Simpan Draft/Laporan, dan Simpan form SLA. Tombol **Buka** memakai overlay singkat saat meluncurkan aplikasi default (helper `openFileWithOs` dipakai bareng Inspeksi & SLA).
 - Evidence SLA: daftar laporan kini kartu dengan pill kompak `lokasi • bulan • n point`, dilengkapi pencarian lokasi/bulan dan filter periode.
 - Evidence SLA: **Simpan PDF** sekarang memakai dialog pilih folder (`saveFile(bytes:)`) seperti Inspeksi; ekstensi `.pdf` dipaksa, notifikasi 3 detik, dan tombol **Buka** tersedia. Auto-increment folder internal dihapus.
-- Form SLA: upload foto (picker, paste, drag & drop) menampilkan overlay loading; validasi lokasi point aktif sebelum generate PDF; controller lokasi per point dibuat sekali di `initState` & di-`dispose`; kuota foto ditampilkan (`n/12 · sisa m`) dan hapus foto minta konfirmasi.
+- Evidence SLA: tombol tambah sekarang membuka modal wajib **Nama Lokasi** (Batal/Buat); lokasi hasil modal dipakai sebagai lokasi umum laporan.
+- Form SLA: field lokasi per point dihapus (sudah ada lokasi umum); field `lokasi` juga dihapus dari model `SlaPoint` & JSON; PDF memakai `widget.data.lokasi` pada baris `LOKASI:`.
+- Form SLA: upload foto (picker, paste, drag & drop) menampilkan overlay loading; kuota foto ditampilkan (`n/12 · sisa m`) dan hapus foto minta konfirmasi.
 - Fitur baru: **Evidence SLA Bulanan** — laporan 11 point tetap, satu point per halaman PDF + halaman judul.
 - Data model terpisah: `SlaEvidence` → `SlaPoint` (11 judul tetap), disimpan di `AppStore.slaEvidences` (prefs key `slaEvidences`).
 - Form Evidence SLA: edit lokasi, bulan, toggle "Tidak ada kegiatan", dan foto per point (maks. 12 foto/point).

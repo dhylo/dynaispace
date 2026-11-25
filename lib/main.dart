@@ -422,21 +422,17 @@ const _slaDefaultLocation = 'UP3 PINRANG & ULP TERSEBAR';
 
 class SlaPoint {
   final String judul;
-  String lokasi;
   List<String> fotos;
   bool noActivity;
 
   SlaPoint({
     required this.judul,
-    String lokasi = _slaDefaultLocation,
     List<String>? fotos,
     this.noActivity = false,
-  }) : lokasi = _clean(lokasi),
-       fotos = List<String>.from(fotos ?? const []);
+  }) : fotos = List<String>.from(fotos ?? const []);
 
   Map<String, dynamic> toJson() => {
     'judul': judul,
-    'lokasi': lokasi,
     'fotos': fotos,
     'noActivity': noActivity,
   };
@@ -444,7 +440,6 @@ class SlaPoint {
   factory SlaPoint.fromJson(Map<String, dynamic> json) {
     return SlaPoint(
       judul: (json['judul'] ?? '') as String,
-      lokasi: (json['lokasi'] ?? _slaDefaultLocation) as String,
       fotos: (json['fotos'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
@@ -4746,9 +4741,50 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
         IconButton(
           icon: const Icon(Icons.add),
           tooltip: 'Tambah Evidence',
-          onPressed: () {
+          onPressed: () async {
+            final controller = TextEditingController();
+            final lokasi = await showDialog<String>(
+              context: context,
+              builder: (ctx) => StatefulBuilder(
+                builder: (ctx, setDialogState) => AlertDialog(
+                  title: const Text('Buat Evidence SLA'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Nama lokasi wajib diisi.'),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: controller,
+                        autofocus: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Nama Lokasi',
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: (_) => setDialogState(() {}),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Batal'),
+                    ),
+                    FilledButton(
+                      onPressed: controller.text.trim().isEmpty
+                          ? null
+                          : () => Navigator.pop(ctx, controller.text.trim()),
+                      child: const Text('Buat'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+            controller.dispose();
+            if (lokasi == null || lokasi.isEmpty || !context.mounted) return;
             final newEv = SlaEvidence(
               id: DateTime.now().millisecondsSinceEpoch.toString(),
+              lokasi: lokasi,
             );
             Navigator.push(
               context,
@@ -4956,7 +4992,6 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   late SlaEvidence _evidence;
   late DateTime _selectedMonth;
   final _locController = TextEditingController();
-  final _locationControllers = <TextEditingController>[];
   final _dirty = ValueNotifier(false);
   int? _activePointIndex;
   int? _draggingPointIndex;
@@ -4969,16 +5004,10 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     _selectedMonth = widget.data?.bulan ?? DateTime(now.year, now.month, 1);
     _evidence = widget.data ?? SlaEvidence(id: now.millisecondsSinceEpoch.toString(), bulan: _selectedMonth);
     _locController.text = _evidence.lokasi;
-    for (final point in _evidence.points) {
-      _locationControllers.add(TextEditingController(text: point.lokasi));
-    }
   }
 
   @override
   void dispose() {
-    for (final controller in _locationControllers) {
-      controller.dispose();
-    }
     _locController.dispose();
     _dirty.dispose();
     super.dispose();
@@ -5016,20 +5045,6 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     if (_evidence.points.every((p) => p.fotos.isEmpty && !p.noActivity)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Belum ada foto untuk PDF')),
-      );
-      return;
-    }
-    final missing = <int>[];
-    for (var i = 0; i < _evidence.points.length; i++) {
-      final point = _evidence.points[i];
-      if (!point.noActivity && point.lokasi.trim().isEmpty) missing.add(i + 1);
-    }
-    if (missing.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Lokasi point ${missing.join(', ')} belum diisi'),
-          duration: const Duration(seconds: 3),
-        ),
       );
       return;
     }
@@ -5092,7 +5107,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
               subtitle: Text(
                 p.noActivity
                     ? 'TIDAK ADA KEGIATAN'
-                    : '${p.lokasi} · ${p.fotos.length}/12 foto · sisa ${12 - p.fotos.length}',
+                    : '${p.fotos.length}/12 foto · sisa ${12 - p.fotos.length}',
               ),
               trailing: Checkbox(
                 value: p.noActivity,
@@ -5111,19 +5126,6 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        TextField(
-                          controller: _locationControllers[index],
-                          onChanged: (v) {
-                            _activePointIndex = index;
-                            p.lokasi = v;
-                            _markDirty();
-                          },
-                          decoration: const InputDecoration(
-                            labelText: 'Lokasi',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
                         if (p.fotos.isNotEmpty)
                           SizedBox(
                             height: 120,
@@ -5441,7 +5443,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
                 style: pw.TextStyle(font: bold, fontSize: 14),
               ),
               pw.SizedBox(height: 8),
-              pw.Text('LOKASI: ${p.lokasi.toUpperCase()}', style: pw.TextStyle(font: font, fontSize: 10)),
+              pw.Text('LOKASI: ${widget.data.lokasi.toUpperCase()}', style: pw.TextStyle(font: font, fontSize: 10)),
               pw.SizedBox(height: 20),
               if (p.noActivity)
                 pw.Center(
