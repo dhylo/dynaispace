@@ -12,7 +12,7 @@
 - Nama file PDF: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` dengan auto-increment jika sudah ada.
 - Foto ditanam ke PDF **langsung dari byte asli** (`pw.MemoryImage(byteAsli)`), tanpa decode/encode ulang via `image`. `pdf` menanam JPEG byte-for-byte — perbaikan bug foto clipboard tertentu yang thumbnail-nya muncul tapi PDF-nya kosong, sekaligus menjamin tidak ada kompresi.
 - Inspeksi & SLA: grid dibangun di widget tree PDF, bukan lagi dari `combineImagesToGrid()`; fallback `compositeImage` hanya untuk data lama yang `images`-nya kosong. Pesan "Tidak ada gambar dokumentasi." muncul jika memang tidak ada byte gambar.
-- Inspeksi: deteksi orientasi otomatis — mayoritas foto portrait memakai 3 baris × 2 kolom (maks 6 per halaman, sisanya lanjut halaman berikutnya), landscape memakai 3 kolom. Foto disusun berdampingan dengan lebar natural, gap kecil, dan group ditengah (tidak diregangkan / di-crop). SLA tetap memakai layout Word 2×3 / 3×4.
+- Inspeksi: grid adaptif memanfaatkan ruang A4 — 1 foto selebar halaman; 2 foto berdampingan pas kiri/kanan; 3 foto = 2 atas + 1 bawah memanjang sampai sisa tinggi halaman; ≥4 foto memakai 2 kolom (portrait) atau 3 kolom (landscape). Tiap baris ditinggikan sampai memenuhi lebar (dibatasi tinggi halaman) tanpa crop/rengang; sisa foto lanjut halaman berikutnya. SLA tetap memakai layout Word 2×3 / 3×4.
 - Inspeksi: migrasi `legacyComposite` (`data:image/...`) tidak lagi menggagalkan pembuatan grid; file picker ada fallback baca dari `path` saat `bytes == null`.
 - Perbaikan build Android: `compileSdk = 36`, `file_picker ^10.3.0`, AGP 9.0 deprecated API cleanup.
 
