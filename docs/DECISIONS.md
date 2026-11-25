@@ -17,6 +17,7 @@
 - Grid inspeksi portrait: 2 foto = 1 baris × 2, 3 foto = 1 baris × 3, 4 foto = 2 + 2, 5 foto = 3 + 2, ≥6 foto = 3 per baris. Campuran 2 portrait + 1 landscape = 2 atas + 1 bawah. Landscape ≤3 foto = 1 baris. Susunan 1 foto per baris (percobaan sebelumnya) dibuang karena membuat foto portrait jadi kecil dan samping penuh putih; berdampingan membuat foto lebih besar walaupun kotak grid jadi lebih pendek. Gap tetap 1 cm (28,35 pt) tidak ikut diskalakan; aspect dari `pw.MemoryImage.width/height` tanpa decode ulang; tinggi kotak grid mengikuti konten aktual.
 - Aturan portrait/lebar natural hanya untuk Inspeksi. SLA tetap memakai aturan Word (2×3 @6,85 cm / 3×4 @4,50 cm, sisa 2/3).
 - Nama file PDF SLA: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf`, auto-increment ` 2`, ` 3`, ...
+- Simpan PDF inspeksi: serahkan penulisan ke `FilePicker.platform.saveFile(bytes: _currentBytes)`. `Uri.parse(result)` tidak dipakai karena path Windows (`C:\...`) terbaca sebagai scheme URI; `bytes` juga wajib di Android/iOS. Auto-increment inspeksi dihapus — overwrite dikonfirmasi dialog desktop. Tombol "Buka" hanya muncul jika `File(result).existsSync()` (tidak ada di `content://` Android).
 
 ## v0.3.0-alpha
 

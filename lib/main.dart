@@ -4456,43 +4456,32 @@ class _PdfPageState extends State<PdfPage> {
     final month = DateFormat('MMMM yyyy', 'id_ID').format(widget.data.date);
     var base = 'INSPEKSI BUJP $unit $month';
     base = base.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    var suggestedName = '$base.pdf';
+    final suggestedName = '$base.pdf';
 
+    // file_picker menulis byte langsung ke folder pilihan user di desktop dan
+    // ke storage aplikasi di Android/iOS. Uri.parse merusak path Windows
+    // (mis. "C:\..."), dan argumen bytes wajib di mobile.
     final result = await FilePicker.platform.saveFile(
       dialogTitle: 'Simpan PDF',
       fileName: suggestedName,
       type: FileType.custom,
       allowedExtensions: ['pdf'],
+      bytes: _currentBytes,
     );
-
     if (result == null) return;
 
-    final uri = Uri.parse(result);
-    String finalName = suggestedName;
-
-    if (uri.scheme == 'file') {
-      var file = File.fromUri(uri);
-      int counter = 2;
-      while (file.existsSync()) {
-        finalName = '$base $counter.pdf';
-        final dir = p.dirname(uri.path);
-        file = File(p.join(dir, finalName));
-        counter++;
-      }
-      await file.writeAsBytes(_currentBytes);
-    } else {
-      final file = File.fromUri(uri);
-      await file.writeAsBytes(_currentBytes);
-      finalName = suggestedName;
-    }
-
+    final savedFile = File(result);
+    final canOpen = savedFile.existsSync();
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('PDF disimpan: $finalName'),
-        action: SnackBarAction(
-          label: 'Buka',
-          onPressed: () => File.fromUri(uri).open(),
-        ),
+        content: Text('PDF disimpan: $suggestedName'),
+        action: canOpen
+            ? SnackBarAction(
+                label: 'Buka',
+                onPressed: () => savedFile.open(),
+              )
+            : null,
       ),
     );
   }

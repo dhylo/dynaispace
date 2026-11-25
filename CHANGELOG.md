@@ -14,6 +14,7 @@
 - Inspeksi & SLA: grid dibangun di widget tree PDF, bukan lagi dari `combineImagesToGrid()`; fallback `compositeImage` hanya untuk data lama yang `images`-nya kosong. Pesan "Tidak ada gambar dokumentasi." muncul jika memang tidak ada byte gambar.
 - Inspeksi: grid portrait — 2 foto = 1 baris × 2, 3 foto = 1 baris × 3, 4 foto = 2 + 2, 5 foto = 3 + 2, ≥6 foto = 3 per baris. Campuran 2 portrait + 1 landscape → 2 atas + 1 bawah. Landscape ≤3 foto berdampingan dalam satu baris. Gap 1 cm, foto di-center dan tetap `BoxFit.contain` (tanpa crop/rengang). Semua baris diskalakan proporsional turun bila total tinggi melebihi area; tinggi kotak mengikuti konten sehingga tidak ada blank putih di bawah foto. SLA tetap memakai layout Word 2×3 / 3×4.
 - Inspeksi: migrasi `legacyComposite` (`data:image/...`) tidak lagi menggagalkan pembuatan grid; file picker ada fallback baca dari `path` saat `bytes == null`.
+- Perbaikan **Simpan PDF** inspeksi: `saveFile(bytes: _currentBytes)` ditulis langsung oleh `file_picker` ke folder pilihan user (desktop) / storage aplikasi (mobile). `Uri.parse` yang merusak path Windows dan `writeAsBytes` manual dihapus; auto-increment nama file tidak dipakai lagi (desktop meminta konfirmasi overwrite).
 - Perbaikan build Android: `compileSdk = 36`, `file_picker ^10.3.0`, AGP 9.0 deprecated API cleanup.
 
 ## v0.3.0-alpha+1
