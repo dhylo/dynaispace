@@ -4470,12 +4470,31 @@ class _PdfPageState extends State<PdfPage> {
     );
     if (result == null) return;
 
-    final savedFile = File(result);
+    // Windows tidak menambahkan ekstensi otomatis bila user mengganti nama
+    // di dialog. Pastikan file akhir tetap berekstensi .pdf.
+    var savedPath = result;
+    var savedName = p.basename(result);
+    if (File(result).existsSync() &&
+        p.extension(result).toLowerCase() != '.pdf') {
+      final dir = p.dirname(result);
+      final stem = p.basenameWithoutExtension(result);
+      var target = p.join(dir, '$stem.pdf');
+      var counter = 2;
+      while (File(target).existsSync()) {
+        target = p.join(dir, '$stem $counter.pdf');
+        counter++;
+      }
+      await File(result).rename(target);
+      savedPath = target;
+      savedName = p.basename(target);
+    }
+
+    final savedFile = File(savedPath);
     final canOpen = savedFile.existsSync();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('PDF disimpan: $suggestedName'),
+        content: Text('PDF disimpan: $savedName'),
         action: canOpen
             ? SnackBarAction(
                 label: 'Buka',
