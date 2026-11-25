@@ -3948,7 +3948,7 @@ Future<Uint8List> buildPdf(
   // are enlarged by row height only (never cropped or stretched).
   final usableWidth = PdfPageFormat.a4.width - 42 * 2 - 8;
   const double maxPhotoHeight = 650.0;
-  const double gap = 6.0;
+  const double gap = 28.35; // 1 cm in pt (1 inch = 72 pt, 1 cm = 72/2.54 = 28.346)
   final providers = <pw.MemoryImage>[];
   for (final bytes in photoBytes) {
     providers.add(pw.MemoryImage(bytes));
@@ -3969,6 +3969,7 @@ Future<Uint8List> buildPdf(
     final h = height > maxByWidth ? maxByWidth : height;
     final cells = <pw.Widget>[];
     for (var j = 0; j < slice.length; j++) {
+      if (j > 0) cells.add(pw.SizedBox(width: gap));
       cells.add(
         pw.SizedBox(
           width: h * aspects[j],
@@ -3980,91 +3981,62 @@ Future<Uint8List> buildPdf(
     return pw.SizedBox(
       width: usableWidth,
       height: h,
-      child: pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: cells,
+      child: pw.Center(
+        child: pw.Row(
+          mainAxisSize: pw.MainAxisSize.min,
+          children: cells,
+        ),
       ),
     );
   }
 
-  List<int> rowLengths(List<pw.MemoryImage> chunk, int cols) {
-    if (chunk.length <= 2) return [chunk.length];
-    if (chunk.length == 3) return [2, 1];
-    final lengths = <int>[];
-    for (var i = 0; i < chunk.length; i += cols) {
-      final end = i + cols > chunk.length ? chunk.length : i + cols;
-      lengths.add(end - i);
+  List<List<pw.MemoryImage>> planRows(List<pw.MemoryImage> chunk) {
+    if (chunk.length == 1) return [chunk];
+    if (chunk.length == 2) return [chunk];
+    if (chunk.length == 3) {
+      // If all portrait, 3 rows x 1 col
+      if (chunk.every((im) => aspectOf(im) < 1)) {
+        return [[chunk[0]], [chunk[1]], [chunk[2]]];
+      }
+      // Else 2 top, 1 bottom
+      return [[chunk[0], chunk[1]], [chunk[2]]];
     }
-    return lengths;
+    if (chunk.length == 5) {
+      // 2+2+1
+      return [[chunk[0], chunk[1]], [chunk[2], chunk[3]], [chunk[4]]];
+    }
+    // Fallback for others
+    final rows = <List<pw.MemoryImage>>[];
+    for (var i = 0; i < chunk.length; i += 2) {
+      rows.add(chunk.sublist(i, i + 2 > chunk.length ? chunk.length : i + 2));
+    }
+    return rows;
   }
 
-  final portraitCount = providers.where((im) => aspectOf(im) < 1).length;
-  final bool portraitLayout =
-      providers.isNotEmpty && portraitCount > providers.length / 2;
-  final int cols = portraitLayout ? 2 : 3;
-  final int perPage = cols * 3;
-
   pw.Widget buildPage(List<pw.MemoryImage> chunk) {
-    if (chunk.length == 1) {
-      final a = aspectOf(chunk[0]);
-      final h = maxPhotoHeight > usableWidth / a
-          ? usableWidth / a
-          : maxPhotoHeight;
-      return pw.SizedBox(
-        width: usableWidth,
-        height: maxPhotoHeight,
-        child: pw.Center(
-          child: pw.SizedBox(
-            width: h * a,
-            height: h,
-            child: pw.Image(chunk[0], fit: pw.BoxFit.contain),
-          ),
-        ),
-      );
+    final rows = planRows(chunk);
+    // Calculate total height to fit in maxPhotoHeight
+    // First, estimate heights
+    final rowHeights = rows.map((slice) {
+      final sumA = slice.map(aspectOf).fold<double>(0, (s, a) => s + a);
+      final gapTotal = gap * (slice.length - 1);
+      return (usableWidth - gapTotal) / sumA;
+    }).toList();
+    
+    final totalHeight = rowHeights.fold<double>(0, (s, h) => s + h) + gap * (rows.length - 1);
+    
+    // Scale if too high
+    double scale = 1.0;
+    if (totalHeight > maxPhotoHeight && totalHeight > 0) {
+      scale = maxPhotoHeight / totalHeight;
     }
-
-    final lengths = rowLengths(chunk, cols);
-    final planned = <({List<pw.MemoryImage> slice, double height})>[];
-    var index = 0;
-    for (var r = 0; r < lengths.length; r++) {
-      final len = lengths[r];
-      final slice = chunk.sublist(index, index + len);
-      index += len;
-      final isLastSingle =
-          chunk.length == 3 && len == 1 && r == lengths.length - 1;
-      if (isLastSingle) {
-        final used = planned.fold<double>(0, (s, row) => s + row.height) +
-            gap * planned.length;
-        final remaining = maxPhotoHeight - used - gap;
-        final a = aspectOf(slice[0]);
-        final bottomH =
-            remaining > usableWidth / a ? usableWidth / a : remaining;
-        planned.add((slice: slice, height: bottomH > 0 ? bottomH : 1));
-      } else {
-        final sumA = slice.map(aspectOf).fold<double>(0, (s, a) => s + a);
-        planned.add((
-          slice: slice,
-          height: (usableWidth - gap * (len - 1)) / sumA,
-        ));
-      }
-    }
-
-    var total = planned.fold<double>(0, (s, row) => s + row.height) +
-        gap * (planned.length - 1);
-    if (total > maxPhotoHeight && total > 0) {
-      final scale = maxPhotoHeight / total;
-      for (var i = 0; i < planned.length; i++) {
-        planned[i] = (
-          slice: planned[i].slice,
-          height: planned[i].height * scale,
-        );
-      }
-    }
-
+    
     final rowWidgets = <pw.Widget>[];
-    for (final row in planned) {
-      rowWidgets.add(makeRow(row.slice, row.height));
+    for (var i = 0; i < rows.length; i++) {
+      rowWidgets.add(makeRow(rows[i], rowHeights[i] * scale));
+      if (i < rows.length - 1) rowWidgets.add(pw.SizedBox(height: gap * scale));
     }
+    
     return pw.SizedBox(
       width: usableWidth,
       height: maxPhotoHeight,
@@ -4079,9 +4051,9 @@ Future<Uint8List> buildPdf(
   if (providers.isEmpty) {
     docAreas.add(pw.SizedBox(height: 1));
   } else {
-    for (var i = 0; i < providers.length; i += perPage) {
-      final end =
-          i + perPage > providers.length ? providers.length : i + perPage;
+    // Process up to 6 photos per page (3 rows x 2 cols max)
+    for (var i = 0; i < providers.length; i += 6) {
+      final end = i + 6 > providers.length ? providers.length : i + 6;
       docAreas.add(buildPage(providers.sublist(i, end)));
     }
   }
