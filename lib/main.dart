@@ -4741,50 +4741,10 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
         IconButton(
           icon: const Icon(Icons.add),
           tooltip: 'Tambah Evidence',
-          onPressed: () async {
-            final controller = TextEditingController();
-            final lokasi = await showDialog<String>(
-              context: context,
-              builder: (ctx) => StatefulBuilder(
-                builder: (ctx, setDialogState) => AlertDialog(
-                  title: const Text('Buat Evidence SLA'),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('Nama lokasi wajib diisi.'),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: controller,
-                        autofocus: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Nama Lokasi',
-                          border: OutlineInputBorder(),
-                        ),
-                        onChanged: (_) => setDialogState(() {}),
-                      ),
-                    ],
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Batal'),
-                    ),
-                    FilledButton(
-                      onPressed: controller.text.trim().isEmpty
-                          ? null
-                          : () => Navigator.pop(ctx, controller.text.trim()),
-                      child: const Text('Buat'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-            controller.dispose();
-            if (lokasi == null || lokasi.isEmpty || !context.mounted) return;
+          onPressed: () {
             final newEv = SlaEvidence(
               id: DateTime.now().millisecondsSinceEpoch.toString(),
-              lokasi: lokasi,
+              lokasi: '',
             );
             Navigator.push(
               context,
@@ -5042,12 +5002,19 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   }
 
   Future<void> _generatePdf() async {
+    if (_locController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Lokasi diperlukan')),
+      );
+      return;
+    }
     if (_evidence.points.every((p) => p.fotos.isEmpty && !p.noActivity)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Belum ada foto untuk PDF')),
       );
       return;
     }
+    _evidence.lokasi = _locController.text.trim();
     final done = await Navigator.push(
       context,
       MaterialPageRoute(

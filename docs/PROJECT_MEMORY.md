@@ -6,7 +6,7 @@
 - Dependencies: `pdf ^3.11.3`, `printing ^5.14.2`, `image ^4.2.0`
 - Remote: `https://github.com/dhylo/LAPORAN-KEGIATAN.git`
 - Branch: `main` (current: `work/v0.5.0-sign`)
-- Commit: `feat(sla): location modal on create and general location in PDF (v0.4.0-alpha)`
+- Commit: `fix(sla): remove create modal, require location in form (v0.4.0-alpha)`
 - Tag: `v0.4.0-alpha` (pending tag)
 
 ## File structure
@@ -28,7 +28,7 @@
 - PDF: 1 point = 1 halaman A4 + halaman judul A4; nama `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` (auto-increment).
 - Grid SLA (`buildSlaPhotoGridWidget()`): ≤6 foto → 2×3 tinggi 6,85 cm; 7–12 → 3×4 tinggi 4,50 cm; margin narrow 1,27 cm; foto pertama/terakhir rapat margin; sisa satu foto 2/3 lebar baris.
 - Toolbar preview: **Simpan PDF** saja; Print dari tombol bawaan `PdfPreview` (`allowPrinting: true`). Simpan PDF SLA kini pakai dialog folder (`saveFile(bytes:)`), bukan folder internal app; SnackBar 3 detik + tombol Buka (helper `openFileWithOs`).
-- Daftar SLA: kartu + pill `lokasi • bulan • n point`, search + filter periode. Tombol tambah → modal wajib nama lokasi (Batal/Buat). Form SLA: tanpa lokasi per point (model `SlaPoint` juga tanpa field `lokasi`), PDF pakai lokasi umum; loading upload via `runBusy`, kuota foto + konfirmasi hapus foto.
+- Daftar SLA: kartu + pill `lokasi • bulan • n point`, search + filter periode. Tombol tambah langsung buat evidence dengan lokasi kosong. Form SLA: lokasi umum wajib diisi (validasi di simpan & generate PDF); tanpa lokasi per point (model `SlaPoint` tanpa field `lokasi`); loading upload via `runBusy`, kuota foto + konfirmasi hapus foto.
 - Grid inspeksi portrait: 2 foto = 1 baris × 2; 3 foto = 1 baris × 3; 4 foto = 2 + 2; 5 foto = 3 + 2; ≥6 = 3 per baris. Gap 1 cm, contain, tinggi kotak mengikuti konten (tanpa blank bawah).
 - Simpan PDF inspeksi: `saveFile(bytes: _currentBytes)` — plugin menulis ke folder pilihan user; tanpa `Uri.parse`/auto-increment. Ekstensi `.pdf` dipaksa setelah dialog (rename dengan nama unik). Tombol Buka → `Process.start` (explorer/open/xdg-open). SLA masih simpan ke folder internal app.
 - Loading: `AppStore.runBusy()` (counter) + `_BusyOverlay` via `MaterialApp.builder`; `saveAll()` terbungkus runBusy; spinner inline di tombol Simpan PDF/Draft/Laporan/Simpan SLA. SnackBar simpan 3 detik. Pill lokasi+tanggal kompak menggantikan subtitle daftar Inspeksi.
