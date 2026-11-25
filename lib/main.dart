@@ -3096,13 +3096,15 @@ class _DocumentationPageState extends State<DocumentationPage> {
 
     final source = <String>[];
     if (legacyComposite != null) {
-      // legacyComposite is base64 or hash; if base64, convert to hash
-      if (legacyComposite!.startsWith('data:image')) {
-        final hash = await ImageStorage.saveImage(legacyComposite!);
-        source.add(hash);
-      } else {
-        source.add(legacyComposite!);
-      }
+      // legacyComposite is base64 or hash; if base64, convert to hash.
+      // A malformed legacy value must not abort composite generation.
+      try {
+        if (legacyComposite!.startsWith('data:image')) {
+          source.add(await ImageStorage.saveImage(legacyComposite!));
+        } else {
+          source.add(legacyComposite!);
+        }
+      } catch (_) {}
     }
     source.addAll(images);
     data.compositeImage = await combineImagesToGrid(source);
@@ -3251,12 +3253,15 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                                 withData: true,
                                               );
                                           if (result == null) return;
-                                          final files = result.files
-                                              .where((f) => f.bytes != null)
-                                              .map(
-                                                (f) => XFile.fromData(f.bytes!),
-                                              )
-                                              .toList();
+                                          final files = <XFile>[];
+                                          for (final f in result.files) {
+                                            if (f.bytes != null) {
+                                              files.add(XFile.fromData(f.bytes!));
+                                            } else if (f.path != null) {
+                                              // Desktop picker may return a path only.
+                                              files.add(XFile(f.path!));
+                                            }
+                                          }
                                           await _addFiles(files);
                                         },
                                   icon: const Icon(
@@ -3958,10 +3963,16 @@ Future<Uint8List> buildPdf(
       ? (signerStaff?.signature ?? data.signature)
       : null;
 
-  // Pre-load composite image bytes
-  final Uint8List compositeBytes = data.compositeImage.isNotEmpty
-      ? await ImageStorage.loadImage(data.compositeImage)
-      : Uint8List(0);
+  // Pre-load composite image bytes. Rebuild from the source photos so a stale
+  // or invalid stored composite cannot make the documentation page blank.
+  Uint8List compositeBytes = Uint8List(0);
+  if (data.images.isNotEmpty) {
+    final grid = await combineImagesToGrid(data.images);
+    if (grid.isNotEmpty) compositeBytes = await ImageStorage.loadImage(grid);
+  }
+  if (compositeBytes.isEmpty && data.compositeImage.isNotEmpty) {
+    compositeBytes = await ImageStorage.loadImage(data.compositeImage);
+  }
 
   final n = data.findings.length;
   final rowH = _pdfRowHeight(n);
@@ -4282,7 +4293,7 @@ Future<Uint8List> buildPdf(
                   fit: pw.BoxFit.contain,
                 ),
               ),
-            if (data.compositeImage.isEmpty)
+            if (compositeBytes.isEmpty)
               pw.Expanded(
                 child: pw.Center(
                   child: pw.Text('Tidak ada gambar dokumentasi.'),

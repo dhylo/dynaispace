@@ -11,6 +11,8 @@
 - Grid foto SLA mengikuti layout Word: 1–6 foto = 2 baris × 3 kolom tinggi 6,85 cm; 7–12 foto = 3 baris × 4 kolom tinggi 4,50 cm; foto pertama rapat margin kiri, terakhir rapat margin kanan; sisa satu foto melebar 2/3 dari baris atas.
 - Nama file PDF: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` dengan auto-increment jika sudah ada.
 - Foto di PDF dirender lossless via `ImageStorage.loadImage(base64)` → `pw.MemoryImage`, identik dengan alur inspeksi (tanpa kompresi JPEG). Lebar gambar grid dieksplisitkan agar tidak terpotong di halaman A4 (perbaikan bug 2 foto hanya tampil 1).
+- Inspeksi: grid dokumentasi dibangun ulang dari `data.images` saat render PDF (fallback ke `compositeImage` lama) — perbaiki preview kosong meski thumbnail foto sudah muncul; pesan "Tidak ada gambar dokumentasi." kini muncul jika memang tidak ada byte gambar.
+- Inspeksi: migrasi `legacyComposite` (`data:image/...`) tidak lagi menggagalkan pembuatan grid; file picker ada fallback baca dari `path` saat `bytes == null`.
 - Perbaikan build Android: `compileSdk = 36`, `file_picker ^10.3.0`, AGP 9.0 deprecated API cleanup.
 
 ## v0.3.0-alpha+1
