@@ -14,6 +14,8 @@
 - Grid SLA memakai `buildSlaPhotoGridWidget()` (widget PDF), bukan fungsi raster: tinggi 6,85 cm (≤6 foto, 2×3) atau 4,50 cm (7–12 foto, 3×4), margin narrow 1,27 cm, foto pertama/terakhir rapat margin, sisa satu foto selebar 2/3 baris atas.
 - Semua output PDF (inspeksi & SLA) dipaksa A4 lewat `pageFormat` dan `initialPageFormat: PdfPageFormat.a4`.
 - `buildPdf()` inspeksi membangun grid dari byte asli `data.images`; `compositeImage` tersimpan hanya dipakai sebagai fallback. Ini mencegah halaman dokumentasi kosong akibat composite stale/invalid maupun decoder `image` yang gagal pada foto clipboard.
+- Orientasi foto inspeksi terdeteksi dari `pw.MemoryImage.width/height` (tanpa decode ulang): mayoritas portrait → 3 baris × 2 kolom (maks 6/halaman), sebaliknya 3 kolom. Foto memakai lebar natural (`tinggi × aspect`), gap 6 pt, group ditengah; kalau total melebihi lebar A4, semua diskalakan proporsional.
+- Aturan portrait/lebar natural hanya untuk Inspeksi. SLA tetap memakai aturan Word (2×3 @6,85 cm / 3×4 @4,50 cm, sisa 2/3).
 - Nama file PDF SLA: `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf`, auto-increment ` 2`, ` 3`, ...
 
 ## v0.3.0-alpha

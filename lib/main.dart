@@ -3944,33 +3944,71 @@ Future<Uint8List> buildPdf(
     legacyBytes = await ImageStorage.loadImage(data.compositeImage);
   }
 
-  // Lay out the original photos directly in the PDF widget tree.
-  final docRows = <pw.Widget>[];
-  if (photoBytes.isNotEmpty) {
-    final cols = photoBytes.length >= 7 ? 3 : 2;
-    final cellW = (PdfPageFormat.a4.width - 42 * 2 - 8) / cols - 6;
-    final rowH = cols == 3 ? 130.0 : 180.0;
-    for (var i = 0; i < photoBytes.length; i += cols) {
-      final end = i + cols > photoBytes.length ? photoBytes.length : i + cols;
-      docRows.add(
+  // Lay out original photos at their natural aspect ratio, centred with a
+  // small gap. Portrait sets use 3 rows x 2 columns (max 6 photos per page).
+  final usableWidth = PdfPageFormat.a4.width - 42 * 2 - 8;
+  final providers = <pw.MemoryImage>[];
+  for (final bytes in photoBytes) {
+    providers.add(pw.MemoryImage(bytes));
+  }
+  final portraitCount = providers.where((im) {
+    final w = im.width ?? 0;
+    final h = im.height ?? 0;
+    return w > 0 && w < h;
+  }).length;
+  final bool portraitLayout =
+      providers.isNotEmpty && portraitCount > providers.length / 2;
+  final int cols = portraitLayout ? 2 : 3;
+  final double rowHeight = portraitLayout ? 170.0 : 130.0;
+  final int perPage = cols * 3;
+
+  List<pw.Widget> buildRows(List<pw.MemoryImage> chunk) {
+    final rows = <pw.Widget>[];
+    for (var i = 0; i < chunk.length; i += cols) {
+      final end = i + cols > chunk.length ? chunk.length : i + cols;
+      final slice = chunk.sublist(i, end);
+      final widths = <double>[];
+      for (final im in slice) {
+        final w = (im.width ?? im.height ?? 1).toDouble();
+        final hRaw = im.height ?? 1;
+        final h = (hRaw <= 0 ? 1 : hRaw).toDouble();
+        widths.add(rowHeight * (w / h));
+      }
+      final gaps = 6.0 * (slice.length - 1);
+      final total = widths.fold<double>(0, (sum, w) => sum + w) + gaps;
+      final scale = total > usableWidth ? usableWidth / total : 1.0;
+      final cells = <pw.Widget>[];
+      for (var j = 0; j < slice.length; j++) {
+        cells.add(
+          pw.SizedBox(
+            width: widths[j] * scale,
+            height: rowHeight,
+            child: pw.Image(slice[j], fit: pw.BoxFit.contain),
+          ),
+        );
+      }
+      rows.add(
         pw.SizedBox(
-          height: rowH,
+          width: usableWidth,
+          height: rowHeight,
           child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              for (var j = i; j < end; j++)
-                pw.SizedBox(
-                  width: cellW,
-                  height: rowH,
-                  child: pw.Image(
-                    pw.MemoryImage(photoBytes[j]),
-                    fit: pw.BoxFit.contain,
-                  ),
-                ),
-            ],
+            mainAxisAlignment: pw.MainAxisAlignment.center,
+            children: cells,
           ),
         ),
       );
+    }
+    return rows;
+  }
+
+  final docPages = <List<pw.Widget>>[];
+  if (providers.isEmpty) {
+    docPages.add(<pw.Widget>[]);
+  } else {
+    for (var i = 0; i < providers.length; i += perPage) {
+      final end =
+          i + perPage > providers.length ? providers.length : i + perPage;
+      docPages.add(buildRows(providers.sublist(i, end)));
     }
   }
 
@@ -4261,56 +4299,60 @@ Future<Uint8List> buildPdf(
     ),
   );
 
-  document.addPage(
-    pw.Page(
-      pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.fromLTRB(42, 35, 42, 35),
-      theme: pw.ThemeData.withFont(base: normal, bold: bold),
-      build: (context) {
-        return pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-          children: [
-            pw.Center(
-              child: pw.Text(
-                'DOKUMENTASI INSPEKSI KEAMANAN\nBADAN USAHA JASA PENGAMANAN',
-                textAlign: pw.TextAlign.center,
-                style: pw.TextStyle(font: bold, fontSize: 15),
-              ),
-            ),
-            pw.SizedBox(height: 14),
-            _pdfInfoRow('1.', 'Hari/Tanggal', fullDates.format(data.date)),
-            pw.SizedBox(height: 4),
-            _pdfInfoRow('2.', 'Inspeksi BUJP ke Unit', unit),
-            pw.SizedBox(height: 14),
-            if (photoBytes.isNotEmpty)
-              pw.Container(
-                width: double.infinity,
-                decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
-                padding: const pw.EdgeInsets.all(4),
-                child: pw.Column(children: docRows),
-              )
-            else if (legacyBytes.isNotEmpty)
-              pw.Container(
-                width: double.infinity,
-                decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
-                padding: const pw.EdgeInsets.all(4),
-                child: pw.Image(
-                  pw.MemoryImage(legacyBytes),
-                  width: PdfPageFormat.a4.width - 42 * 2 - 8,
-                  fit: pw.BoxFit.contain,
+  for (final pageRows in docPages) {
+    document.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.fromLTRB(42, 35, 42, 35),
+        theme: pw.ThemeData.withFont(base: normal, bold: bold),
+        build: (context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              pw.Center(
+                child: pw.Text(
+                  'DOKUMENTASI INSPEKSI KEAMANAN\nBADAN USAHA JASA PENGAMANAN',
+                  textAlign: pw.TextAlign.center,
+                  style: pw.TextStyle(font: bold, fontSize: 15),
                 ),
               ),
-            if (photoBytes.isEmpty && legacyBytes.isEmpty)
-              pw.Expanded(
-                child: pw.Center(
-                  child: pw.Text('Tidak ada gambar dokumentasi.'),
+              pw.SizedBox(height: 14),
+              _pdfInfoRow('1.', 'Hari/Tanggal', fullDates.format(data.date)),
+              pw.SizedBox(height: 4),
+              _pdfInfoRow('2.', 'Inspeksi BUJP ke Unit', unit),
+              pw.SizedBox(height: 14),
+              if (pageRows.isNotEmpty)
+                pw.Container(
+                  width: double.infinity,
+                  decoration:
+                      pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
+                  padding: const pw.EdgeInsets.all(4),
+                  child: pw.Column(children: pageRows),
+                )
+              else if (legacyBytes.isNotEmpty)
+                pw.Container(
+                  width: double.infinity,
+                  decoration:
+                      pw.BoxDecoration(border: pw.Border.all(width: 0.7)),
+                  padding: const pw.EdgeInsets.all(4),
+                  child: pw.Image(
+                    pw.MemoryImage(legacyBytes),
+                    width: PdfPageFormat.a4.width - 42 * 2 - 8,
+                    fit: pw.BoxFit.contain,
+                  ),
                 ),
-              ),
-          ],
-        );
-      },
-    ),
-  );
+              if (photoBytes.isEmpty && legacyBytes.isEmpty)
+                pw.Expanded(
+                  child: pw.Center(
+                    child: pw.Text('Tidak ada gambar dokumentasi.'),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
   final bytes = await document.save();
   if (includeSignature && store.signer != null) {
     return await store.signer!.signPdf(
