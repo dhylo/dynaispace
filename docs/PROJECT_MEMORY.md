@@ -6,7 +6,7 @@
 - Dependencies: `pdf ^3.11.3`, `printing ^5.14.2`, `image ^4.2.0`
 - Remote: `https://github.com/dhylo/LAPORAN-KEGIATAN.git`
 - Branch: `main` (current: `work/v0.5.0-sign`)
-- Commit: `fix(sla): remove create modal, require location in form (v0.4.0-alpha)`
+- Commit: `perf: avoid app rebuilds and cache image bytes/fonts (v0.4.0-alpha)`
 - Tag: `v0.4.0-alpha` (pending tag)
 
 ## File structure
@@ -31,7 +31,8 @@
 - Daftar SLA: kartu + pill `lokasi • bulan • n point`, search + filter periode. Tombol tambah langsung buat evidence dengan lokasi kosong. Form SLA: lokasi umum wajib diisi (validasi di simpan & generate PDF); tanpa lokasi per point (model `SlaPoint` tanpa field `lokasi`); loading upload via `runBusy`, kuota foto + konfirmasi hapus foto.
 - Grid inspeksi portrait: 2 foto = 1 baris × 2; 3 foto = 1 baris × 3; 4 foto = 2 + 2; 5 foto = 3 + 2; ≥6 = 3 per baris. Gap 1 cm, contain, tinggi kotak mengikuti konten (tanpa blank bawah).
 - Simpan PDF inspeksi: `saveFile(bytes: _currentBytes)` — plugin menulis ke folder pilihan user; tanpa `Uri.parse`/auto-increment. Ekstensi `.pdf` dipaksa setelah dialog (rename dengan nama unik). Tombol Buka → `Process.start` (explorer/open/xdg-open). SLA masih simpan ke folder internal app.
-- Loading: `AppStore.runBusy()` (counter) + `_BusyOverlay` via `MaterialApp.builder`; `saveAll()` terbungkus runBusy; spinner inline di tombol Simpan PDF/Draft/Laporan/Simpan SLA. SnackBar simpan 3 detik. Pill lokasi+tanggal kompak menggantikan subtitle daftar Inspeksi.
+- Loading: `AppStore.busy` = `ValueNotifier<int>` + `_BusyOverlay` via `ValueListenableBuilder` di `MaterialApp.builder` (tanpa `notifyListeners()`); `saveAll()` terbungkus runBusy; spinner inline di tombol Simpan PDF/Draft/Laporan/Simpan SLA. SnackBar simpan 3 detik. Pill lokasi+tanggal kompak menggantikan subtitle daftar Inspeksi.
+- Performa: cache byte `ImageStorage` (32 entri), tanpa `loadImageFilename()` redundan; font Google SLA di-cache statis; foto tetap kualitas asli di PDF.
 - Aturan foto: `pw.MemoryImage(byteAsli)` langsung di widget tree PDF — tanpa re-encode (`combineImagesToGrid`/`encodeJpg`). `pdf` menanam JPEG byte-for-byte; menghindari gagal decode foto clipboard.
 
 ## Core data model

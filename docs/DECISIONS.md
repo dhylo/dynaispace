@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- Performa: `AppStore.busy` adalah `ValueNotifier<int>`; `runBusy()` tidak memanggil `notifyListeners()` supaya tema/AnimatedBuilder tidak ikut rebuild. Overlay mendengarkan `busy` lewat `ValueListenableBuilder` di `MaterialApp.builder`.
+- Performa: cache byte foto di `ImageStorage` dibatasi 32 entri (Least-recently inserted dihapus). Hash sama = byte sama (sha256), jadi aman. Pemeriksaan `loadImageFilename()` dihapus dari `buildPdf()`/`_renderPdf()` SLA karena `loadImage()` sudah menangani file tidak ada menjadi byte kosong.
+- Performa: font SLA (`interRegular`, `interBold`) disimpan di field statis `_SlaPdfPageState` dengan `??=`. Foto tetap ditanam byte-for-byte (user mensyaratkan kualitas asli), jadi ukuran PDF tidak dikompres.
 - Loading feedback: `AppStore.runBusy()` memakai counter (bukan bool) supaya aman bertingkat; `App.build` menaruh `_BusyOverlay` lewat `MaterialApp.builder` agar `Theme.of`/`MediaQuery` tersedia. `saveAll()` dibungkus `runBusy` sehingga semua proses simpan otomatis menampilkan overlay. Aksi cepat memakai spinner inline + tombol disabled.
 - SnackBar Simpan PDF memakai `duration: const Duration(seconds: 3)` supaya tidak menempel permanen.
 - Badge daftar Inspeksi: bukan kartu dua baris, melainkan pill kompak di posisi `subtitle` ListTile (`lokasi • tanggal • n temuan`), rounded 99, `colorScheme.primary` dengan alpha 0.10, teks 10 pt tebal, `maxLines: 1` + ellipsis. Pill status SELESAI/DRAFT di trailing tetap dipertahankan.

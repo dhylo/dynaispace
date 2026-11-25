@@ -218,8 +218,12 @@ class App extends StatelessWidget {
             builder: (context, child) => Stack(
               children: [
                 child ?? const SizedBox.shrink(),
-                if (store.isBusy)
-                  const Positioned.fill(child: _BusyOverlay()),
+                ValueListenableBuilder<int>(
+                  valueListenable: store.busy,
+                  builder: (context, count, _) => count > 0
+                      ? const Positioned.fill(child: _BusyOverlay())
+                      : const SizedBox.shrink(),
+                ),
               ],
             ),
           ),
@@ -637,21 +641,21 @@ class AppStore extends ChangeNotifier {
   List<SlaEvidence> slaEvidences = [];
   String companyName = 'PT. TAMESTI PALIKSSA SEJAHTERA';
   ThemeMode themeMode = ThemeMode.system;
-  int _busyCount = 0;
-  bool get isBusy => _busyCount > 0;
+  final ValueNotifier<int> busy = ValueNotifier<int>(0);
+  bool get isBusy => busy.value > 0;
 
   AppStore(this.prefs);
 
   /// Menampilkan overlay loading global selama [action] berjalan.
   /// Aman untuk dipanggil bertingkat (counter, bukan bool).
+  /// Tidak memanggil notifyListeners agar tidak merebuild seluruh aplikasi;
+  /// overlay mendengarkan [busy] lewat ValueListenableBuilder.
   Future<T> runBusy<T>(Future<T> Function() action) async {
-    _busyCount++;
-    notifyListeners();
+    busy.value++;
     try {
       return await action();
     } finally {
-      _busyCount--;
-      notifyListeners();
+      busy.value--;
     }
   }
 
@@ -3762,27 +3766,46 @@ class ImageStorage {
     return null;
   }
 
+  static final Map<String, Uint8List> _cache = {};
+  static const int _maxCache = 32;
+
+  static void _remember(String key, Uint8List bytes) {
+    if (bytes.isEmpty || _cache.containsKey(key)) return;
+    if (_cache.length >= _maxCache) _cache.remove(_cache.keys.first);
+    _cache[key] = bytes;
+  }
+
   static Future<Uint8List> loadImage(String input) async {
+    final cached = _cache[input];
+    if (cached != null) return cached;
+
+    late Uint8List result;
     if (input.length == 64 && RegExp(r'^[a-fA-F0-9]+$').hasMatch(input)) {
       // Likely hash filename
       final path = await _localPath;
       final file = File(p.join(path, 'images', '$input.png'));
       if (await file.exists()) {
-        return await file.readAsBytes();
+        result = await file.readAsBytes();
+        _remember(input, result);
+        return result;
       }
     }
     if (input.startsWith('file://')) {
       final path = input.substring(7);
       final file = File(path);
       if (await file.exists()) {
-        return await file.readAsBytes();
+        result = await file.readAsBytes();
+        _remember(input, result);
+        return result;
       }
     }
     try {
-      return base64Decode(input);
+      result = base64Decode(input);
     } catch (_) {
-      return Uint8List(0);
+      result = Uint8List(0);
     }
+    _remember(input, result);
+    return result;
   }
 }
 
@@ -4026,7 +4049,6 @@ Future<Uint8List> buildPdf(
   // so no re-encoding (and no fragile `image` decode) is needed here.
   final photoBytes = <Uint8List>[];
   for (final hash in data.images) {
-    if (await ImageStorage.loadImageFilename(hash) == null) continue;
     final bytes = await ImageStorage.loadImage(hash);
     if (bytes.isNotEmpty) photoBytes.add(bytes);
   }
@@ -5350,6 +5372,8 @@ class SlaPdfPage extends StatefulWidget {
 }
 
 class _SlaPdfPageState extends State<SlaPdfPage> {
+  static pw.Font? _interRegular;
+  static pw.Font? _interBold;
   Uint8List? _pdfBytes;
   bool _saving = false;
 
@@ -5361,8 +5385,10 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
 
   Future<void> _renderPdf() async {
     final pdf = pw.Document();
-    final font = await PdfGoogleFonts.interRegular();
-    final bold = await PdfGoogleFonts.interBold();
+    _interRegular ??= await PdfGoogleFonts.interRegular();
+    _interBold ??= await PdfGoogleFonts.interBold();
+    final font = _interRegular!;
+    final bold = _interBold!;
 
     // Title Page
     pdf.addPage(
@@ -5393,7 +5419,6 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       final photoBytes = <Uint8List>[];
       if (!p.noActivity && p.fotos.isNotEmpty) {
         for (final hash in p.fotos) {
-          if (await ImageStorage.loadImageFilename(hash) == null) continue;
           final bytes = await ImageStorage.loadImage(hash);
           if (bytes.isNotEmpty) photoBytes.add(bytes);
         }

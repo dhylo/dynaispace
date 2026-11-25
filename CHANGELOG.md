@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- Performa: overlay loading kini memakai `ValueNotifier<int> busy` + `ValueListenableBuilder`, tidak lagi memicu `notifyListeners()`/rebuild seluruh `MaterialApp` saat save/upload.
+- Performa: `ImageStorage.loadImage()` menyimpan cache byte (maks 32 entri); `buildPdf()` dan render PDF SLA tidak lagi memeriksa eksistensi file dua kali per foto.
+- Performa: font `PdfGoogleFonts.interRegular()/interBold()` SLA di-cache statis agar tidak fetch ulang. Kualitas foto di PDF tetap original (tanpa kompresi).
 - UI: notifikasi **Simpan PDF** (Inspeksi & SLA) auto-close dalam 3 detik.
 - UI: daftar Inspeksi — subtitle diganti pill kompak `lokasi • tanggal • n temuan` (rounded 99, teks 10 pt tebal, warna primary, ellipsis). Badge dua baris yang sebelumnya ditambahkan dihapus.
 - UI: feedback loading — overlay global "Memproses..." untuk proses async (via `AppStore.runBusy`, juga dipakai `saveAll()`), spinner inline pada tombol Simpan PDF, Simpan Draft/Laporan, dan Simpan form SLA. Tombol **Buka** memakai overlay singkat saat meluncurkan aplikasi default (helper `openFileWithOs` dipakai bareng Inspeksi & SLA).
