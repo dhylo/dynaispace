@@ -4513,6 +4513,20 @@ Future<Uint8List> buildPdf(
   return bytes;
 }
 
+Future<void> openFileWithOs(String path) async {
+  try {
+    if (Platform.isWindows) {
+      await Process.start('explorer.exe', [path]);
+    } else if (Platform.isMacOS) {
+      await Process.start('open', [path]);
+    } else if (Platform.isLinux) {
+      await Process.start('xdg-open', [path]);
+    }
+  } catch (_) {
+    // Gagal membuka tidak boleh mengganggu aplikasi.
+  }
+}
+
 class PdfPage extends StatefulWidget {
   final Uint8List bytes;
   final Inspection data;
@@ -4549,20 +4563,6 @@ class _PdfPageState extends State<PdfPage> {
       _currentBytes = bytes;
       _rev++;
     });
-  }
-
-  Future<void> _openSavedFile(String path) async {
-    try {
-      if (Platform.isWindows) {
-        await Process.start('explorer.exe', [path]);
-      } else if (Platform.isMacOS) {
-        await Process.start('open', [path]);
-      } else if (Platform.isLinux) {
-        await Process.start('xdg-open', [path]);
-      }
-    } catch (_) {
-      // Gagal membuka tidak boleh mengganggu aplikasi.
-    }
   }
 
   Future<void> _savePdf() async {
@@ -4624,7 +4624,7 @@ class _PdfPageState extends State<PdfPage> {
             ? SnackBarAction(
                 label: 'Buka',
                 onPressed: () =>
-                    widget.store.runBusy(() => _openSavedFile(savedPath)),
+                    widget.store.runBusy(() => openFileWithOs(savedPath)),
               )
             : null,
       ),
@@ -4706,11 +4706,36 @@ class SlaEvidenceListPage extends StatefulWidget {
 }
 
 class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
+  String query = '';
+  String selectedPeriod = 'all';
+
+  String periodKey(DateTime value) =>
+      '${value.year}-${value.month.toString().padLeft(2, '0')}';
+
+  String periodLabel(String key) {
+    if (key == 'all') return 'Semua periode';
+    final parts = key.split('-');
+    return DateFormat('MMMM yyyy', 'id_ID')
+        .format(DateTime(int.parse(parts[0]), int.parse(parts[1])));
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final evidences = store.slaEvidences.toList()
+    final theme = Theme.of(context);
+    final all = store.slaEvidences.toList()
       ..sort((a, b) => b.bulan.compareTo(a.bulan));
+    final periods = <String>{...all.map((e) => periodKey(e.bulan))}.toList()
+      ..sort((a, b) => b.compareTo(a));
+    final q = query.trim().toLowerCase();
+    final evidences = all.where((e) {
+      final matchQuery = q.isEmpty ||
+          e.lokasi.toLowerCase().contains(q) ||
+          e.bulanLabel.toLowerCase().contains(q);
+      final matchPeriod =
+          selectedPeriod == 'all' || periodKey(e.bulan) == selectedPeriod;
+      return matchQuery && matchPeriod;
+    }).toList();
 
     return MacScaffold(
       selected: 'Evidence SLA Bulanan',
@@ -4734,74 +4759,187 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
           },
         ),
       ],
-      body: evidences.isEmpty
-          ? const Center(child: Text('Belum ada laporan Evidence SLA.'))
-          : ListView.builder(
-              itemCount: evidences.length,
-              itemBuilder: (_, index) {
-                final ev = evidences[index];
-                return ListTile(
-                  title: Text(
-                    'EVIDENCE SLA ${ev.bulanLabel.toUpperCase()}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 760;
+                final searchField = TextField(
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search, size: 17),
+                    hintText: 'Cari lokasi/bulan...',
                   ),
-                  subtitle: Text(ev.lokasi),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  onChanged: (value) => setState(() => query = value),
+                );
+                final periodField = DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  initialValue: selectedPeriod,
+                  decoration: const InputDecoration(
+                    labelText: 'Periode',
+                    prefixIcon: Icon(Icons.calendar_month_outlined, size: 17),
+                  ),
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'all',
+                      child: Text('Semua periode'),
+                    ),
+                    ...periods.map(
+                      (value) => DropdownMenuItem(
+                        value: value,
+                        child: Text(
+                          periodLabel(value),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => selectedPeriod = value ?? 'all'),
+                );
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => SlaEvidenceFormPage(data: ev),
-                            ),
-                          ).then((_) => setState(() {}));
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.red),
-                        onPressed: () async {
-                          final confirm = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Hapus Evidence?'),
-                              content: Text(
-                                'Hapus laporan ${ev.bulanLabel}?',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: const Text('Batal'),
-                                ),
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: const Text('Hapus'),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirm == true) {
-                            store.slaEvidences.removeWhere((e) => e.id == ev.id);
-                            await store.saveAll();
-                            setState(() {});
-                          }
-                        },
-                      ),
+                      searchField,
+                      const SizedBox(height: 10),
+                      periodField,
                     ],
-                  ),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => SlaEvidenceFormPage(data: ev),
-                      ),
-                    ).then((_) => setState(() {}));
-                  },
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: searchField),
+                    const SizedBox(width: 12),
+                    SizedBox(width: 210, child: periodField),
+                  ],
                 );
               },
             ),
+          ),
+          Expanded(
+            child: evidences.isEmpty
+                ? const EmptyState('Belum ada laporan Evidence SLA.')
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 8,
+                    ),
+                    itemCount: evidences.length,
+                    itemBuilder: (_, index) {
+                      final ev = evidences[index];
+                      final activePoints =
+                          ev.points.where((p) => !p.noActivity).length;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surface,
+                          borderRadius: BorderRadius.circular(
+                            MacMetrics.cardRadius,
+                          ),
+                          border: Border.all(
+                            color: theme.colorScheme.outlineVariant,
+                          ),
+                        ),
+                        child: ListTile(
+                          title: Text(
+                            'EVIDENCE SLA ${ev.bulanLabel.toUpperCase()}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          subtitle: Align(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: 1,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 320),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary
+                                      .withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Text(
+                                  '${ev.lokasi} • ${ev.bulanLabel} • $activePoints point',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.edit),
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          SlaEvidenceFormPage(data: ev),
+                                    ),
+                                  ).then((_) => setState(() {}));
+                                },
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.delete, color: Colors.red),
+                                onPressed: () async {
+                                  final confirm = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: const Text('Hapus Evidence?'),
+                                      content: Text(
+                                        'Hapus laporan ${ev.bulanLabel}?',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, false),
+                                          child: const Text('Batal'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, true),
+                                          child: const Text('Hapus'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirm == true) {
+                                    store.slaEvidences
+                                        .removeWhere((e) => e.id == ev.id);
+                                    await store.saveAll();
+                                    setState(() {});
+                                  }
+                                },
+                              ),
+                            ],
+                          ),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    SlaEvidenceFormPage(data: ev),
+                              ),
+                            ).then((_) => setState(() {}));
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -4818,6 +4956,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   late SlaEvidence _evidence;
   late DateTime _selectedMonth;
   final _locController = TextEditingController();
+  final _locationControllers = <TextEditingController>[];
   final _dirty = ValueNotifier(false);
   int? _activePointIndex;
   int? _draggingPointIndex;
@@ -4830,6 +4969,19 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     _selectedMonth = widget.data?.bulan ?? DateTime(now.year, now.month, 1);
     _evidence = widget.data ?? SlaEvidence(id: now.millisecondsSinceEpoch.toString(), bulan: _selectedMonth);
     _locController.text = _evidence.lokasi;
+    for (final point in _evidence.points) {
+      _locationControllers.add(TextEditingController(text: point.lokasi));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _locationControllers) {
+      controller.dispose();
+    }
+    _locController.dispose();
+    _dirty.dispose();
+    super.dispose();
   }
 
   void _markDirty() => _dirty.value = true;
@@ -4864,6 +5016,20 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     if (_evidence.points.every((p) => p.fotos.isEmpty && !p.noActivity)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Belum ada foto untuk PDF')),
+      );
+      return;
+    }
+    final missing = <int>[];
+    for (var i = 0; i < _evidence.points.length; i++) {
+      final point = _evidence.points[i];
+      if (!point.noActivity && point.lokasi.trim().isEmpty) missing.add(i + 1);
+    }
+    if (missing.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lokasi point ${missing.join(', ')} belum diisi'),
+          duration: const Duration(seconds: 3),
+        ),
       );
       return;
     }
@@ -4907,7 +5073,9 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
       onDragDone: (detail) {
         setState(() => _draggingPointIndex = null);
         if (detail.files.isNotEmpty && !p.noActivity) {
-          _addPhotoFiles(index, detail.files);
+          StoreScope.of(context).runBusy(
+            () => _addPhotoFiles(index, detail.files),
+          );
         }
       },
       child: GestureDetector(
@@ -4924,7 +5092,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
               subtitle: Text(
                 p.noActivity
                     ? 'TIDAK ADA KEGIATAN'
-                    : '${p.lokasi} · ${p.fotos.length}/12 foto',
+                    : '${p.lokasi} · ${p.fotos.length}/12 foto · sisa ${12 - p.fotos.length}',
               ),
               trailing: Checkbox(
                 value: p.noActivity,
@@ -4944,7 +5112,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         TextField(
-                          controller: TextEditingController(text: p.lokasi),
+                          controller: _locationControllers[index],
                           onChanged: (v) {
                             _activePointIndex = index;
                             p.lokasi = v;
@@ -4998,7 +5166,25 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                         top: 0,
                                         child: IconButton(
                                           icon: const Icon(Icons.remove_circle, color: Colors.red),
-                                          onPressed: () {
+                                          onPressed: () async {
+                                            final confirm = await showDialog<bool>(
+                                              context: context,
+                                              builder: (ctx) => AlertDialog(
+                                                title: const Text('Hapus foto?'),
+                                                content: const Text('Foto ini akan dihapus dari point.'),
+                                                actions: [
+                                                  TextButton(
+                                                    onPressed: () => Navigator.pop(ctx, false),
+                                                    child: const Text('Batal'),
+                                                  ),
+                                                  TextButton(
+                                                    onPressed: () => Navigator.pop(ctx, true),
+                                                    child: const Text('Hapus'),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                            if (confirm != true) return;
                                             setState(() {
                                               p.fotos.removeAt(i);
                                               _markDirty();
@@ -5036,6 +5222,14 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Sisa kuota: ${12 - p.fotos.length} foto',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
                   )
@@ -5072,31 +5266,35 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   Future<void> _pickImages(int pointIndex) async {
     _activePointIndex = pointIndex;
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.image,
-      allowMultiple: true,
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
+    await StoreScope.of(context).runBusy(() async {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: true,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return;
 
-    for (final file in result.files) {
-      Uint8List? bytes = file.bytes;
-      if (bytes == null && file.path != null) {
-        // Desktop file picker can return a path without inline bytes.
-        try {
-          bytes = await File(file.path!).readAsBytes();
-        } catch (_) {}
+      for (final file in result.files) {
+        Uint8List? bytes = file.bytes;
+        if (bytes == null && file.path != null) {
+          // Desktop file picker can return a path without inline bytes.
+          try {
+            bytes = await File(file.path!).readAsBytes();
+          } catch (_) {}
+        }
+        if (bytes != null) await _addPhotoBytes(pointIndex, bytes);
       }
-      if (bytes != null) await _addPhotoBytes(pointIndex, bytes);
-    }
+    });
   }
 
   Future<void> _pasteImage(int pointIndex) async {
     _activePointIndex = pointIndex;
-    final bytes = await Pasteboard.image;
-    if (bytes != null && bytes.isNotEmpty) {
-      await _addPhotoBytes(pointIndex, bytes);
-    }
+    await StoreScope.of(context).runBusy(() async {
+      final bytes = await Pasteboard.image;
+      if (bytes != null && bytes.isNotEmpty) {
+        await _addPhotoBytes(pointIndex, bytes);
+      }
+    });
   }
 
   @override
@@ -5284,23 +5482,49 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
 
   Future<void> _savePdfInner() async {
     final baseName = 'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}';
-    var fileName = '$baseName.pdf';
-    var counter = 2;
-    final dir = await ImageStorage._localPath;
-    while (await File(p.join(dir, fileName)).exists()) {
-      fileName = '$baseName $counter.pdf';
-      counter++;
+    final suggestedName = '$baseName.pdf';
+    final result = await FilePicker.platform.saveFile(
+      dialogTitle: 'Simpan PDF',
+      fileName: suggestedName,
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+      bytes: _pdfBytes!,
+    );
+    if (result == null) return;
+
+    var savedPath = result;
+    var savedName = p.basename(result);
+    if (File(result).existsSync() &&
+        p.extension(result).toLowerCase() != '.pdf') {
+      final dir = p.dirname(result);
+      final stem = p.basenameWithoutExtension(result);
+      var target = p.join(dir, '$stem.pdf');
+      var counter = 2;
+      while (File(target).existsSync()) {
+        target = p.join(dir, '$stem $counter.pdf');
+        counter++;
+      }
+      await File(result).rename(target);
+      savedPath = target;
+      savedName = p.basename(target);
     }
-    final file = File(p.join(dir, fileName));
-    await file.writeAsBytes(_pdfBytes!);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-        content: Text('PDF tersimpan: $fileName'),
+
+    if (!mounted) return;
+    final canOpen = File(savedPath).existsSync();
+    final store = StoreScope.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('PDF tersimpan: $savedName'),
         duration: const Duration(seconds: 3),
+        action: canOpen
+            ? SnackBarAction(
+                label: 'Buka',
+                onPressed: () =>
+                    store.runBusy(() => openFileWithOs(savedPath)),
+              )
+            : null,
       ),
-      );
-    }
+    );
   }
 
   @override
