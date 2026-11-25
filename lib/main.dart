@@ -3965,7 +3965,7 @@ Future<Uint8List> buildPdf(
     final aspects = slice.map(aspectOf).toList();
     final sumA = aspects.fold<double>(0, (s, a) => s + a);
     final gapTotal = gap * (slice.length - 1);
-    final maxByWidth = (usableWidth - gapTotal) / sumA;
+    final maxByWidth = sumA > 0 ? (usableWidth - gapTotal) / sumA : height;
     final h = height > maxByWidth ? maxByWidth : height;
     final cells = <pw.Widget>[];
     for (var j = 0; j < slice.length; j++) {
@@ -3991,57 +3991,82 @@ Future<Uint8List> buildPdf(
   }
 
   List<List<pw.MemoryImage>> planRows(List<pw.MemoryImage> chunk) {
-    if (chunk.length == 1) return [chunk];
-    if (chunk.length == 2) return [chunk];
-    if (chunk.length == 3) {
-      // If all portrait, 3 rows x 1 col
-      if (chunk.every((im) => aspectOf(im) < 1)) {
-        return [[chunk[0]], [chunk[1]], [chunk[2]]];
+    final n = chunk.length;
+    final portraitCount = chunk.where((im) => aspectOf(im) < 1).length;
+
+    // Campuran 2 portrait + 1 landscape: dua di atas, satu di bawah.
+    if (n == 3 && portraitCount == 2 && chunk.any((im) => aspectOf(im) >= 1)) {
+      return [
+        chunk.where((im) => aspectOf(im) < 1).toList(),
+        chunk.where((im) => aspectOf(im) >= 1).toList(),
+      ];
+    }
+
+    final landscapeLayout = portraitCount <= n / 2;
+    if (landscapeLayout) {
+      if (n <= 2) return [chunk];
+      if (n == 3) return [[chunk[0], chunk[1]], [chunk[2]]];
+      final rows = <List<pw.MemoryImage>>[];
+      for (var i = 0; i < n; i += 3) {
+        rows.add(chunk.sublist(i, i + 3 > n ? n : i + 3));
       }
-      // Else 2 top, 1 bottom
-      return [[chunk[0], chunk[1]], [chunk[2]]];
+      return rows;
     }
-    if (chunk.length == 5) {
-      // 2+2+1
-      return [[chunk[0], chunk[1]], [chunk[2], chunk[3]], [chunk[4]]];
+
+    // Portrait: satu foto per baris supaya ukurannya maksimal.
+    if (n == 1) return [chunk];
+    if (n == 2) return [[chunk[0]], [chunk[1]]];
+    if (n == 3) return [[chunk[0]], [chunk[1]], [chunk[2]]];
+    if (n == 4) {
+      return [
+        [chunk[0]],
+        [chunk[1]],
+        [chunk[2]],
+        [chunk[3]],
+      ];
     }
-    // Fallback for others
+    if (n == 5) {
+      return [
+        [chunk[0], chunk[1], chunk[2]],
+        [chunk[3], chunk[4]],
+      ];
+    }
     final rows = <List<pw.MemoryImage>>[];
-    for (var i = 0; i < chunk.length; i += 2) {
-      rows.add(chunk.sublist(i, i + 2 > chunk.length ? chunk.length : i + 2));
+    for (var i = 0; i < n; i += 3) {
+      rows.add(chunk.sublist(i, i + 3 > n ? n : i + 3));
     }
     return rows;
   }
 
   pw.Widget buildPage(List<pw.MemoryImage> chunk) {
     final rows = planRows(chunk);
-    // Calculate total height to fit in maxPhotoHeight
-    // First, estimate heights
     final rowHeights = rows.map((slice) {
       final sumA = slice.map(aspectOf).fold<double>(0, (s, a) => s + a);
       final gapTotal = gap * (slice.length - 1);
-      return (usableWidth - gapTotal) / sumA;
+      return sumA > 0 ? (usableWidth - gapTotal) / sumA : maxPhotoHeight;
     }).toList();
-    
-    final totalHeight = rowHeights.fold<double>(0, (s, h) => s + h) + gap * (rows.length - 1);
-    
-    // Scale if too high
-    double scale = 1.0;
-    if (totalHeight > maxPhotoHeight && totalHeight > 0) {
-      scale = maxPhotoHeight / totalHeight;
-    }
-    
+
+    final sumHeights = rowHeights.fold<double>(0, (s, h) => s + h);
+    final gaps = gap * (rows.length - 1);
+    // Kecilkan semua baris hanya bila total tinggi melebihi area.
+    final scale = (sumHeights + gaps > maxPhotoHeight && sumHeights > 0)
+        ? (maxPhotoHeight - gaps) / sumHeights
+        : 1.0;
+    final scaledHeights = rowHeights.map((h) => h * scale).toList();
+    final contentHeight =
+        scaledHeights.fold<double>(0, (s, h) => s + h) + gaps;
+
     final rowWidgets = <pw.Widget>[];
     for (var i = 0; i < rows.length; i++) {
-      rowWidgets.add(makeRow(rows[i], rowHeights[i] * scale));
-      if (i < rows.length - 1) rowWidgets.add(pw.SizedBox(height: gap * scale));
+      rowWidgets.add(makeRow(rows[i], scaledHeights[i]));
+      if (i < rows.length - 1) rowWidgets.add(pw.SizedBox(height: gap));
     }
-    
+
     return pw.SizedBox(
       width: usableWidth,
-      height: maxPhotoHeight,
+      height: contentHeight,
       child: pw.Column(
-        mainAxisAlignment: pw.MainAxisAlignment.center,
+        mainAxisAlignment: pw.MainAxisAlignment.start,
         children: rowWidgets,
       ),
     );
