@@ -25,8 +25,8 @@
 - 11 judul point tetap; user hanya edit lokasi + foto + toggle "Tidak ada kegiatan".
 - Halaman: `SlaEvidenceListPage` → `SlaEvidenceFormPage` → `SlaPdfPage`.
 - Upload: file picker (`withData: true` + fallback `file.path`), paste (`Pasteboard.image`, `Ctrl/Cmd+V`), drag & drop (`DropTarget`). Helper tunggal `_addPhotoBytes()`, maks 12 foto/point.
-- PDF: 1 point = 1 halaman A4 + halaman judul A4; nama `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf` (auto-increment).
-- Grid SLA (`buildSlaPhotoGridWidget()`): ≤6 foto → 2×3 tinggi 6,85 cm; 7–12 → 3×4 tinggi 4,50 cm; margin narrow 1,27 cm; foto pertama/terakhir rapat margin; sisa satu foto 2/3 lebar baris.
+- PDF: mengikuti contoh 10 halaman — tanpa halaman judul (judul di baris pertama halaman 1); semua teks Carlito-Bold 18 pt center, jarak 31,7 pt, `LOKASI` tanpa titik dua; point berfoto/noActivity halaman baru, point tanpa foto berurutan digabung; `TIDAK ADA KEGIATAN` = teks gelap di tengah halaman. Nama `EVIDENCE SLA BULAN {BULAN} {TAHUN}.pdf`.
+- Grid SLA (`buildSlaPhotoGridWidget()`): 2 kolom × 3 baris, sel 259×194 pt, gap 5 pt, margin 36 pt, `BoxFit.contain`; maks 6 foto/halaman, sisanya halaman lanjut dengan header diulang.
 - Toolbar preview: **Simpan PDF** saja; Print dari tombol bawaan `PdfPreview` (`allowPrinting: true`). Simpan PDF SLA kini pakai dialog folder (`saveFile(bytes:)`), bukan folder internal app; SnackBar 3 detik + tombol Buka (helper `openFileWithOs`).
 - Daftar SLA: kartu + pill `lokasi • bulan • n point`, search + filter periode. Tombol tambah langsung buat evidence dengan lokasi kosong. Form SLA: lokasi umum wajib diisi (validasi di simpan & generate PDF); tanpa lokasi per point (model `SlaPoint` tanpa field `lokasi`); loading upload via `runBusy`, kuota foto + konfirmasi hapus foto.
 - Grid inspeksi portrait: 2 foto = 1 baris × 2; 3 foto = 1 baris × 3; 4 foto = 2 + 2; 5 foto = 3 + 2; ≥6 = 3 per baris. Gap 1 cm, contain, tinggi kotak mengikuti konten (tanpa blank bawah).

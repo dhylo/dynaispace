@@ -2,6 +2,7 @@
 
 ## v0.4.0-alpha
 
+- Layout PDF SLA disamakan dengan `OUTPUT CONTOH EVIDENCE SLA.pdf`: tanpa halaman judul terpisah (judul jadi baris pertama halaman 1), semua teks Calibri-Bold 18 pt (via `carlitoBold`) center dengan jarak 31,7 pt, baris `LOKASI` tanpa titik dua, grid 2 kolom × 3 baris sel 259×194 pt gap 5 pt margin 36 pt, foto `contain` tanpa crop, maks 6 foto per halaman (sisa lanjut halaman baru dengan header diulang), point tanpa foto hanya menampilkan header, dan `TIDAK ADA KEGIATAN` berupa teks gelap `#252525` di tengah halaman (kotak merah dihapus). Point tanpa foto berurutan kini boleh berbagi halaman (contoh: POINT 2 + POINT 3).
 - Performa: overlay loading kini memakai `ValueNotifier<int> busy` + `ValueListenableBuilder`, tidak lagi memicu `notifyListeners()`/rebuild seluruh `MaterialApp` saat save/upload.
 - Performa: `ImageStorage.loadImage()` menyimpan cache byte (maks 32 entri); `buildPdf()` dan render PDF SLA tidak lagi memeriksa eksistensi file dua kali per foto.
 - Performa: font `PdfGoogleFonts.interRegular()/interBold()` SLA di-cache statis agar tidak fetch ulang. Kualitas foto di PDF tetap original (tanpa kompresi).

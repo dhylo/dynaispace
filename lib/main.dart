@@ -3930,28 +3930,20 @@ Future<String> combineImagesToGrid(List<String> base64OrPathList) async {
 /// follow the Word reference: 6.85 cm for <=6 photos (2 rows x 3 cols),
 /// 4.50 cm for 7-12 photos (3 rows x 4 cols). Margin narrow = 1.27 cm.
 pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
-  const double ptPerCm = 28.3464567;
-  final double usableWidth = PdfPageFormat.a4.width - 36 * 2;
-
-  final bool threeRows = photos.length > 6;
-  final int cols = threeRows ? 4 : 3;
-  final double rowHeight = (threeRows ? 4.50 : 6.85) * ptPerCm;
-  final double cellWidth = usableWidth / cols;
-
-  final int occupiedRows = (photos.length + cols - 1) ~/ cols;
-  final int lastRowCount = photos.length - (occupiedRows - 1) * cols;
-  final int leftoverIndex = lastRowCount == 1 ? photos.length - 1 : -1;
+  // Layout mengikuti contoh: 2 kolom x 3 baris, sel 259x194pt, gap 5pt.
+  const double cellWidth = 259;
+  const double cellHeight = 194;
+  const double gap = 5;
 
   final rows = <pw.Widget>[];
-  for (var start = 0; start < photos.length; start += cols) {
-    final end = start + cols > photos.length ? photos.length : start + cols;
+  for (var start = 0; start < photos.length; start += 2) {
+    final end = start + 2 > photos.length ? photos.length : start + 2;
     final cells = <pw.Widget>[];
     for (var i = start; i < end; i++) {
-      final bool isLeftover = i == leftoverIndex;
       cells.add(
         pw.SizedBox(
-          width: isLeftover ? usableWidth * 2 / 3 : cellWidth,
-          height: rowHeight,
+          width: cellWidth,
+          height: cellHeight,
           child: pw.Image(
             pw.MemoryImage(photos[i]),
             fit: pw.BoxFit.contain,
@@ -3960,18 +3952,19 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
       );
     }
     rows.add(
-      pw.SizedBox(
-        width: usableWidth,
-        height: rowHeight,
-        child: pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: cells,
-        ),
+      pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          ...cells,
+          if (cells.length == 1) pw.SizedBox(width: cellWidth, height: cellHeight),
+        ],
       ),
     );
+    if (end < photos.length) rows.add(pw.SizedBox(height: gap));
   }
 
   return pw.Column(
+    mainAxisSize: pw.MainAxisSize.min,
     crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: rows,
   );
@@ -5371,9 +5364,16 @@ class SlaPdfPage extends StatefulWidget {
   State<SlaPdfPage> createState() => _SlaPdfPageState();
 }
 
+class _SlaPdfBlock {
+  final int index;
+  final List<Uint8List> photos;
+  final bool noActivity;
+
+  const _SlaPdfBlock(this.index, {this.photos = const [], this.noActivity = false});
+}
+
 class _SlaPdfPageState extends State<SlaPdfPage> {
-  static pw.Font? _interRegular;
-  static pw.Font? _interBold;
+  static pw.Font? _carlitoBold;
   Uint8List? _pdfBytes;
   bool _saving = false;
 
@@ -5385,77 +5385,110 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
 
   Future<void> _renderPdf() async {
     final pdf = pw.Document();
-    _interRegular ??= await PdfGoogleFonts.interRegular();
-    _interBold ??= await PdfGoogleFonts.interBold();
-    final font = _interRegular!;
-    final bold = _interBold!;
+    _carlitoBold ??= await PdfGoogleFonts.carlitoBold();
+    final bold = _carlitoBold!;
 
-    // Title Page
-    pdf.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        build: (pw.Context context) => pw.Center(
-          child: pw.Column(
-            mainAxisSize: pw.MainAxisSize.min,
-            children: [
-              pw.Text(
-                'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
-                style: pw.TextStyle(font: bold, fontSize: 24),
-              ),
-              pw.SizedBox(height: 20),
-              pw.Text(
-                'LOKASI: ${widget.data.lokasi.toUpperCase()}',
-                style: pw.TextStyle(font: font, fontSize: 16),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    // Points Pages
-    for (var i = 0; i < widget.data.points.length; i++) {
-      final p = widget.data.points[i];
-      final photoBytes = <Uint8List>[];
+    final points = widget.data.points;
+    final photosByPoint = <List<Uint8List>>[];
+    for (final p in points) {
+      final bytes = <Uint8List>[];
       if (!p.noActivity && p.fotos.isNotEmpty) {
         for (final hash in p.fotos) {
-          final bytes = await ImageStorage.loadImage(hash);
-          if (bytes.isNotEmpty) photoBytes.add(bytes);
+          final data = await ImageStorage.loadImage(hash);
+          if (data.isNotEmpty) bytes.add(data);
         }
       }
+      photosByPoint.add(bytes);
+    }
 
+    // Susun halaman: point berfoto / noActivity selalu halaman baru (foto > 6
+    // lanjut di halaman berikut dengan header diulang); point tanpa foto yang
+    // berurutan digabung dalam satu halaman.
+    final pages = <List<_SlaPdfBlock>>[];
+    var headerOnly = <_SlaPdfBlock>[];
+
+    void flushHeaderOnly() {
+      if (headerOnly.isNotEmpty) {
+        pages.add(List<_SlaPdfBlock>.from(headerOnly));
+        headerOnly = <_SlaPdfBlock>[];
+      }
+    }
+
+    for (var i = 0; i < points.length; i++) {
+      final photos = photosByPoint[i];
+      if (photos.isNotEmpty) {
+        flushHeaderOnly();
+        for (var start = 0; start < photos.length; start += 6) {
+          final end = start + 6 > photos.length ? photos.length : start + 6;
+          pages.add([_SlaPdfBlock(i, photos: photos.sublist(start, end))]);
+        }
+      } else if (points[i].noActivity) {
+        flushHeaderOnly();
+        pages.add([_SlaPdfBlock(i, noActivity: true)]);
+      } else {
+        headerOnly.add(_SlaPdfBlock(i));
+      }
+    }
+    flushHeaderOnly();
+
+    final title = 'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}';
+    final lokasi = 'LOKASI ${widget.data.lokasi.toUpperCase()}';
+
+    pw.Widget headerLine(String text) => pw.SizedBox(
+          height: 31.7,
+          child: pw.Center(
+            child: pw.Text(text, style: pw.TextStyle(font: bold, fontSize: 18)),
+          ),
+        );
+
+    for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+      final blocks = pages[pageIndex];
       pdf.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4,
-          build: (pw.Context context) => pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                'POINT ${i + 1} : ${p.judul}',
-                style: pw.TextStyle(font: bold, fontSize: 14),
-              ),
-              pw.SizedBox(height: 8),
-              pw.Text('LOKASI: ${widget.data.lokasi.toUpperCase()}', style: pw.TextStyle(font: font, fontSize: 10)),
-              pw.SizedBox(height: 20),
-              if (p.noActivity)
-                pw.Center(
-                  child: pw.Container(
-                    padding: const pw.EdgeInsets.all(20),
-                    decoration: pw.BoxDecoration(border: pw.Border.all(color: PdfColors.red, width: 2)),
-                    child: pw.Text(
-                      'TIDAK ADA KEGIATAN',
-                      style: pw.TextStyle(font: bold, fontSize: 20, color: PdfColors.red),
+          margin: const pw.EdgeInsets.all(0),
+          build: (pw.Context context) {
+            final children = <pw.Widget>[];
+            for (var blockIndex = 0; blockIndex < blocks.length; blockIndex++) {
+              final block = blocks[blockIndex];
+              final showTitle = pageIndex == 0 && blockIndex == 0;
+              children.add(
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                  children: [
+                    if (showTitle) headerLine(title),
+                    headerLine('POINT ${block.index + 1} : ${points[block.index].judul}'),
+                    headerLine(lokasi),
+                  ],
+                ),
+              );
+              if (block.noActivity) {
+                children.add(
+                  pw.Expanded(
+                    child: pw.Center(
+                      child: pw.Text(
+                        'TIDAK ADA KEGIATAN',
+                        style: pw.TextStyle(
+                          font: bold,
+                          fontSize: 18,
+                          color: PdfColor.fromHex('#252525'),
+                        ),
+                      ),
                     ),
                   ),
-                )
-              else if (photoBytes.isNotEmpty)
-                pw.Center(child: buildSlaPhotoGridWidget(photoBytes))
-              else
-                pw.Center(
-                  child: pw.Text('BELUM ADA FOTO', style: pw.TextStyle(font: font, color: PdfColors.grey)),
-                ),
-            ],
-          ),
+                );
+              } else if (block.photos.isNotEmpty) {
+                children.add(buildSlaPhotoGridWidget(block.photos));
+              }
+            }
+            return pw.Padding(
+              padding: const pw.EdgeInsets.all(36),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            );
+          },
         ),
       );
     }

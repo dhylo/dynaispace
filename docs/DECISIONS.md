@@ -2,6 +2,10 @@
 
 ## v0.4.0-alpha
 
+- Layout PDF SLA mengikuti `OUTPUT CONTOH EVIDENCE SLA.pdf` (diukur presisi via `pypdf`/`pymupdf`, 10 halaman A4): tidak ada halaman judul terpisah; judul `EVIDENCE SLA BULAN ...` di baris pertama halaman 1; semua teks `Calibri-Bold` 18 pt → dipakai `PdfGoogleFonts.carlitoBold()` (padanan metrik Calibri) yang di-cache statis; header center dengan baseline berspasi 31,7 pt; baris lokasi `'LOKASI ...'` tanpa titik dua.
+- Grid foto SLA mengikuti contoh: 2 kolom × 3 baris, sel 259×194 pt, gap 5 pt, margin 36 pt, `BoxFit.contain` (sesuai keputusan user: foto tidak boleh di-crop). Form masih mengizinkan 12 foto/point; foto ke-7+ ditaruh di halaman lanjutan dengan header `POINT n` + `LOKASI` diulang (keputusan user, paling faithful ke contoh).
+- Alur halaman SLA: point berfoto / `noActivity` selalu buka halaman baru; point tanpa foto yang berurutan digabung dalam satu halaman (contoh POINT 2 + POINT 3 di halaman 2). Point tanpa foto tidak menampilkan `BELUM ADA FOTO` (keputusan user) — hanya header + lokasi.
+- `TIDAK ADA KEGIATAN`: teks polos `#252525` 18 pt center vertikal (bukan kotak border merah). Foto tetap byte-for-byte tanpa kompresi.
 - Performa: `AppStore.busy` adalah `ValueNotifier<int>`; `runBusy()` tidak memanggil `notifyListeners()` supaya tema/AnimatedBuilder tidak ikut rebuild. Overlay mendengarkan `busy` lewat `ValueListenableBuilder` di `MaterialApp.builder`.
 - Performa: cache byte foto di `ImageStorage` dibatasi 32 entri (Least-recently inserted dihapus). Hash sama = byte sama (sha256), jadi aman. Pemeriksaan `loadImageFilename()` dihapus dari `buildPdf()`/`_renderPdf()` SLA karena `loadImage()` sudah menangani file tidak ada menjadi byte kosong.
 - Performa: font SLA (`interRegular`, `interBold`) disimpan di field statis `_SlaPdfPageState` dengan `??=`. Foto tetap ditanam byte-for-byte (user mensyaratkan kualitas asli), jadi ukuran PDF tidak dikompres.
