@@ -4715,15 +4715,10 @@ class _PdfPageState extends State<PdfPage> {
         ],
         child: Theme(
           data: macLightTheme(),
-          child: PdfPreview(
-            key: ValueKey(_rev),
+          child: _ZoomablePdfPreview(
+            cacheKey: _rev,
             build: (_) async => _currentBytes,
-            initialPageFormat: PdfPageFormat.a4,
-            canChangePageFormat: false,
-            canChangeOrientation: false,
-            canDebug: false,
-            allowPrinting: true,
-            allowSharing: true,
+            fileName: 'EVIDENCE INSPEKSI',
           ),
         ),
       ),
@@ -4994,6 +4989,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   late DateTime _selectedMonth;
   final _locController = TextEditingController();
   final _dirty = ValueNotifier(false);
+  final _pageFocusNode = FocusNode();
   int? _activePointIndex;
   int? _draggingPointIndex;
   bool _saving = false;
@@ -5011,10 +5007,28 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   void dispose() {
     _locController.dispose();
     _dirty.dispose();
+    _pageFocusNode.dispose();
     super.dispose();
   }
 
   void _markDirty() => _dirty.value = true;
+
+  void _selectPoint(int index) {
+    _activePointIndex = index;
+    _pageFocusNode.requestFocus();
+    if (mounted) setState(() {});
+  }
+
+  void _pasteActive() {
+    final index = _activePointIndex;
+    if (index == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih point dulu sebelum paste')),
+      );
+      return;
+    }
+    _pasteImage(index);
+  }
 
   // 0 = tetap di form, 1 = buang & keluar, 2 = simpan draft lalu keluar.
   Future<int> _confirmLeaveForm(BuildContext context) async {
@@ -5113,7 +5127,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
     return DropTarget(
       onDragEntered: (_) {
-        _activePointIndex = index;
+        _selectPoint(index);
         setState(() => _draggingPointIndex = index);
       },
       onDragExited: (_) => setState(() {
@@ -5128,9 +5142,13 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
         }
       },
       child: GestureDetector(
-        onTap: () => _activePointIndex = index,
+        onTap: () => _selectPoint(index),
         child: Container(
-          color: isDragging ? navy.withValues(alpha: 0.08) : Colors.transparent,
+          color: isDragging
+              ? navy.withValues(alpha: 0.12)
+              : _activePointIndex == index
+                  ? navy.withValues(alpha: 0.06)
+                  : Colors.transparent,
           child: Card(
             margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: ExpansionTile(
@@ -5146,7 +5164,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
               trailing: Checkbox(
                 value: p.noActivity,
                 onChanged: (v) {
-                  _activePointIndex = index;
+                  _selectPoint(index);
                   setState(() {
                     p.noActivity = v ?? false;
                     _markDirty();
@@ -5301,7 +5319,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   }
 
   Future<void> _pickImages(int pointIndex) async {
-    _activePointIndex = pointIndex;
+    _selectPoint(pointIndex);
     await StoreScope.of(context).runBusy(() async {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.image,
@@ -5324,7 +5342,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   }
 
   Future<void> _pasteImage(int pointIndex) async {
-    _activePointIndex = pointIndex;
+    _selectPoint(pointIndex);
     await StoreScope.of(context).runBusy(() async {
       final bytes = await Pasteboard.image;
       if (bytes != null && bytes.isNotEmpty) {
@@ -5352,11 +5370,12 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-                () => _pasteImage(_activePointIndex ?? 0),
+                _pasteActive,
             const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
-                () => _pasteImage(_activePointIndex ?? 0),
+                _pasteActive,
           },
           child: Focus(
+            focusNode: _pageFocusNode,
             autofocus: true,
             child: Scaffold(
               appBar: AppBar(
@@ -5418,6 +5437,171 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ZoomablePdfPreview extends StatefulWidget {
+  final Future<Uint8List> Function(PdfPageFormat format) build;
+  final String fileName;
+  final Object? cacheKey;
+
+  const _ZoomablePdfPreview({
+    required this.build,
+    required this.fileName,
+    this.cacheKey,
+  });
+
+  @override
+  State<_ZoomablePdfPreview> createState() => _ZoomablePdfPreviewState();
+}
+
+class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
+  final _controller = TransformationController();
+  double _scale = 1;
+  bool _ctrlHeld = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _applyScale(double value) {
+    final next = value.clamp(1.0, 5.0).toDouble();
+    _controller.value = Matrix4.diagonal3Values(next, next, 1);
+    if ((next - _scale).abs() > 0.001 && mounted) {
+      setState(() => _scale = next);
+    }
+  }
+
+  void _zoomBy(double factor) => _applyScale(_scale * factor);
+
+  void _handleSignal(PointerSignalEvent signal) {
+    if (signal is! PointerScrollEvent) return;
+    final ctrl = HardwareKeyboard.instance.isControlPressed;
+    if (ctrl != _ctrlHeld && mounted) setState(() => _ctrlHeld = ctrl);
+    if (!ctrl || signal.scrollDelta.dy == 0) return;
+    _zoomBy(signal.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12);
+  }
+
+  Future<void> _print() async {
+    await Printing.layoutPdf(
+      onLayout: widget.build,
+      name: widget.fileName,
+      format: PdfPageFormat.a4,
+      dynamicLayout: false,
+    );
+  }
+
+  Future<void> _share() async {
+    final bytes = await widget.build(PdfPageFormat.a4);
+    final name = widget.fileName.toLowerCase().endsWith('.pdf')
+        ? widget.fileName
+        : '${widget.fileName}.pdf';
+    await Printing.sharePdf(bytes: bytes, filename: name);
+  }
+
+  Widget _pagesBuilder(BuildContext context, List<PdfPreviewPageData> pages) {
+    return InteractiveViewer(
+      transformationController: _controller,
+      minScale: 1,
+      maxScale: 5,
+      onInteractionEnd: (_) {
+        final current = _controller.value.getMaxScaleOnAxis();
+        if ((current - _scale).abs() > 0.01 && mounted) {
+          setState(() => _scale = current);
+        }
+      },
+      child: ListView.builder(
+        physics: _ctrlHeld ? const NeverScrollableScrollPhysics() : null,
+        itemCount: pages.length,
+        itemBuilder: (context, i) {
+          final page = pages[i];
+          final width = page.width > 920 ? 920.0 : page.width.toDouble();
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Image(
+                image: page.image,
+                width: width,
+                height: width / page.aspectRatio,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerSignal: _handleSignal,
+      child: RepaintBoundary(
+        child: Stack(
+          children: [
+            PdfPreview.builder(
+              key: widget.cacheKey != null ? ValueKey(widget.cacheKey) : null,
+              build: widget.build,
+              initialPageFormat: PdfPageFormat.a4,
+              canChangePageFormat: false,
+              canChangeOrientation: false,
+              canDebug: false,
+              useActions: false,
+              allowPrinting: false,
+              allowSharing: false,
+              shouldRepaint: false,
+              dpi: 90,
+              pagesBuilder: _pagesBuilder,
+            ),
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      onPressed: () => _zoomBy(1 / 1.2),
+                      icon: const Icon(Icons.zoom_out, size: 18),
+                      tooltip: 'Perkecil',
+                    ),
+                    Text(
+                      '${(_scale * 100).round()}%',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    IconButton(
+                      onPressed: () => _zoomBy(1.2),
+                      icon: const Icon(Icons.zoom_in, size: 18),
+                      tooltip: 'Perbesar',
+                    ),
+                    IconButton(
+                      onPressed: () => _applyScale(1),
+                      icon: const Icon(Icons.fit_screen, size: 18),
+                      tooltip: 'Reset zoom',
+                    ),
+                    IconButton(
+                      onPressed: _print,
+                      icon: const Icon(Icons.print, size: 18),
+                      tooltip: 'Print',
+                    ),
+                    IconButton(
+                      onPressed: _share,
+                      icon: const Icon(Icons.share, size: 18),
+                      tooltip: 'Bagikan',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -5650,14 +5834,10 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
           ? const Center(child: CircularProgressIndicator())
           : Theme(
               data: macLightTheme(),
-              child: PdfPreview(
-                build: (format) => _pdfBytes!,
-                initialPageFormat: PdfPageFormat.a4,
-                canChangePageFormat: false,
-                canChangeOrientation: false,
-                canDebug: false,
-                allowPrinting: true,
-                allowSharing: true,
+              child: _ZoomablePdfPreview(
+                build: (_) async => _pdfBytes!,
+                fileName:
+                    'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
               ),
             ),
     );
