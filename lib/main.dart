@@ -423,6 +423,7 @@ const _slaPointTitles = <String>[
 ];
 
 const _slaDefaultLocation = 'UP3 PINRANG & ULP TERSEBAR';
+const _customLocationValue = '__custom_location__';
 
 class SlaPoint {
   final String judul;
@@ -4990,6 +4991,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   final _locController = TextEditingController();
   final _dirty = ValueNotifier(false);
   final _pageFocusNode = FocusNode();
+  bool _customLocation = false;
   int? _activePointIndex;
   int? _draggingPointIndex;
   bool _saving = false;
@@ -5119,6 +5121,14 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
         _markDirty();
       });
     }
+  }
+
+  Future<void> _openLocationMaster() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LocationPage()),
+    );
+    if (mounted) setState(() {});
   }
 
   Widget _buildPointCard(int index) {
@@ -5353,6 +5363,15 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final locationNames = <String>{
+      ...store.locations.map((location) => location.name),
+    }.toList()
+      ..sort((a, b) => a.compareTo(b));
+    final currentLocation = _locController.text.trim();
+    final showCustomLocation =
+        _customLocation || (currentLocation.isNotEmpty && !locationNames.contains(currentLocation));
+
     return ValueListenableBuilder<bool>(
       valueListenable: _dirty,
       builder: (context, dirty, _) => PopScope(
@@ -5409,16 +5428,72 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
-                    controller: _locController,
-                    decoration: const InputDecoration(
-                      labelText: 'Lokasi Umum',
-                      border: OutlineInputBorder(),
-                    ),
-                    onChanged: (_) => _markDirty(),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DropdownButtonFormField<String>(
+                        isExpanded: true,
+                        initialValue: showCustomLocation
+                            ? _customLocationValue
+                            : (currentLocation.isEmpty ? null : currentLocation),
+                        decoration: const InputDecoration(
+                          labelText: 'Lokasi Umum',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          ...locationNames.map(
+                            (name) => DropdownMenuItem<String>(
+                              value: name,
+                              child: Text(
+                                name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const DropdownMenuItem<String>(
+                            value: _customLocationValue,
+                            child: Text('Lainnya...'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() {
+                            if (value == _customLocationValue) {
+                              _customLocation = true;
+                              if (locationNames.contains(_locController.text.trim())) {
+                                _locController.clear();
+                              }
+                            } else {
+                              _customLocation = false;
+                              _locController.text = value;
+                              _markDirty();
+                            }
+                          });
+                        },
+                      ),
+                      if (showCustomLocation)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: TextField(
+                            controller: _locController,
+                            decoration: const InputDecoration(
+                              labelText: 'Lokasi baru (di luar master)',
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (_) => _markDirty(),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 12),
+                IconButton(
+                  onPressed: _openLocationMaster,
+                  icon: const Icon(Icons.map_outlined),
+                  tooltip: 'Kelola Master Lokasi',
+                ),
+                const SizedBox(width: 4),
                 TextButton.icon(
                   onPressed: _selectMonth,
                   icon: const Icon(Icons.calendar_month),
@@ -5460,13 +5535,33 @@ class _ZoomablePdfPreview extends StatefulWidget {
 
 class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   final _controller = TransformationController();
+  final _focusNode = FocusNode();
   double _scale = 1;
   bool _ctrlHeld = false;
 
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
+  }
+
+  void _setCtrl(bool value) {
+    if (value == _ctrlHeld) return;
+    if (mounted) setState(() => _ctrlHeld = value);
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final isCtrl = event.logicalKey == LogicalKeyboardKey.controlLeft ||
+        event.logicalKey == LogicalKeyboardKey.controlRight;
+    if (isCtrl) {
+      if (event is KeyDownEvent || event is KeyRepeatEvent) {
+        _setCtrl(true);
+      } else if (event is KeyUpEvent) {
+        _setCtrl(false);
+      }
+    }
+    return KeyEventResult.ignored;
   }
 
   void _applyScale(double value) {
@@ -5481,9 +5576,9 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
 
   void _handleSignal(PointerSignalEvent signal) {
     if (signal is! PointerScrollEvent) return;
-    final ctrl = HardwareKeyboard.instance.isControlPressed;
-    if (ctrl != _ctrlHeld && mounted) setState(() => _ctrlHeld = ctrl);
-    if (!ctrl || signal.scrollDelta.dy == 0) return;
+    // Zoom hanya kalau tombol Ctrl benar-benar ditekan (dilacak lewat key
+    // event). Scroll biasa dibiarkan menggulir daftar halaman.
+    if (!_ctrlHeld || signal.scrollDelta.dy == 0) return;
     _zoomBy(signal.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12);
   }
 
@@ -5515,34 +5610,56 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
           setState(() => _scale = current);
         }
       },
-      child: ListView.builder(
-        physics: _ctrlHeld ? const NeverScrollableScrollPhysics() : null,
-        itemCount: pages.length,
-        itemBuilder: (context, i) {
+      child: Container(
+        color: const Color(0xFFD9DDE3),
+        child: ListView.builder(
+          physics: _ctrlHeld ? const NeverScrollableScrollPhysics() : null,
+          itemCount: pages.length,
+          itemBuilder: (context, i) {
           final page = pages[i];
           final width = page.width > 920 ? 920.0 : page.width.toDouble();
+          final height = width / page.aspectRatio;
           return Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.18),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
               child: Image(
                 image: page.image,
                 width: width,
-                height: width / page.aspectRatio,
+                height: height,
+                fit: BoxFit.fill,
               ),
             ),
           );
         },
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      onPointerSignal: _handleSignal,
-      child: RepaintBoundary(
-        child: Stack(
-          children: [
+    return Focus(
+      focusNode: _focusNode,
+      onKeyEvent: _handleKeyEvent,
+      onFocusChange: (focused) {
+        if (!focused) _setCtrl(false);
+      },
+      child: Listener(
+        onPointerDown: (_) => _focusNode.requestFocus(),
+        onPointerSignal: _handleSignal,
+        child: RepaintBoundary(
+          child: Stack(
+            children: [
             PdfPreview.builder(
               key: widget.cacheKey != null ? ValueKey(widget.cacheKey) : null,
               build: widget.build,
@@ -5604,7 +5721,8 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
           ],
         ),
       ),
-    );
+    ),
+  );
   }
 }
 

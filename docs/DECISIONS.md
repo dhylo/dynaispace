@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- Lokasi Umum SLA memakai dropdown `store.locations` (Master Lokasi yang sudah berelasi ke Unit via `locationId`), dengan sentinel `Lainnya...` + TextField untuk input di luar master. Lokasi tersimpan tetap berupa string, jadi SLA lama yang nama lokasinya tidak ada di master otomatis tampil sebagai `Lainnya...` tanpa kehilangan data. Tombol pintasan membuka `LocationPage` untuk menambah opsi gabungan (mis. `UP3 BULUKUMBA & ULP TERSEBAR`).
+- Bug preview: `HardwareKeyboard.instance.isControlPressed` bisa nyangkut `true` setelah shortcut Ctrl+V, sehingga scroll biasa memicu zoom. Diganti status `_ctrlHeld` yang hanya diubah oleh `KeyDown/Repeat`/`KeyUp` Control kiri/kanan via `Focus.onKeyEvent`, direset saat fokus hilang; scroll tanpa Ctrl kini murni menggulir.
+- Tampilan preview: setiap halaman dibungkus container putih + shadow di atas latar abu-abu (`#D9DDE3`) menyerupai kertas, gambar halaman `BoxFit.fill` mengikuti rasio A4.
 - Preview PDF SLA & Inspeksi memakai widget bersama `_ZoomablePdfPreview` (`PdfPreview.builder` + `pagesBuilder`). `InteractiveViewer` memberi pinch zoom (Android) dan zoom around-center; desktop memakai `Listener.onPointerSignal` + `HardwareKeyboard.isControlPressed` untuk Ctrl+scroll (faktor 1,12, clamp 1–5). Saat Ctrl ditekan, scroll biasa dimatikan. Toolbar bawaan dimatikan (`useActions: false`) agar tidak ada dua sistem zoom; Print/Share dibuat sendiri lewat `Printing.layoutPdf`/`Printing.sharePdf`.
 - Lag preview ditekan: `RepaintBoundary`, `shouldRepaint: false`, `dpi: 90` tetap, `build` selalu mengembalikan byte yang sudah di-cache, dan daftar halaman memakai `ListView.builder`. Preview Inspeksi tetap di-key dengan `_rev` agar berubah saat TTD di-toggle.
 - Ctrl+V SLA: `FocusNode` khusus halaman dipindahkan ke point saat kartu/tombol point disentuh, sehingga shortcut tidak dikonsumsi `TextField` lokasi. `_activePointIndex == null` → SnackBar, bukan fallback ke point 0 (mencegah salah paste).

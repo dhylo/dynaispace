@@ -2,6 +2,8 @@
 
 ## v0.4.0-alpha
 
+- Form SLA: **Lokasi Umum** kini dropdown dari Master Lokasi (plus opsi `Lainnya...` untuk ketik manual), dengan tombol pintasan **Kelola Master Lokasi**. Lokasi lama di luar master tetap terbaca sebagai `Lainnya...`.
+- Preview PDF: perbaikan bug scroll yang tanpa sengaja zoom — status Ctrl kini dilacak eksplisit lewat key event (bukan `HardwareKeyboard`), dan direset saat fokus hilang. Tampilan halaman jadi kertas putih berbayangan di atas latar abu-abu.
 - Preview PDF (SLA & Inspeksi): zoom dengan **Ctrl+scroll** di desktop dan **cubit** di Android lewat `InteractiveViewer` + `TransformationController` milik sendiri; tombol perkecil/perbesar/reset, Print, dan Bagikan tersedia di overlay. Rasterisasi dikunci 90 dpi, widget dibungkus `RepaintBoundary`, dan byte PDF tidak di-generate ulang saat rebuild.
 - Form SLA: Ctrl+V/Cmd+V sekarang menempel ke point yang sedang dipilih (kartu aktif ditandai); jika belum ada point dipilih muncul pesan `Pilih point dulu sebelum paste` — tidak lagi jatuh ke point 1 atau kalah fokus dari field lokasi.
 - Form SLA: keluar dengan perubahan belum disimpan kini memunculkan konfirmasi 3 aksi — **Ya** (buang & keluar), **Tidak** (tetap di form), **Simpan draft pekerjaan** (simpan lalu keluar).
