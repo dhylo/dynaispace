@@ -3934,32 +3934,57 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
   const double cellWidth = 259;
   const double cellHeight = 194;
   const double gap = 5;
+  const double fullWidth = cellWidth * 2 + gap;
+
+  final providers = [for (final bytes in photos) pw.MemoryImage(bytes)];
+
+  double aspectOf(pw.MemoryImage im) {
+    final w = (im.width ?? im.height ?? 1).toDouble();
+    final hRaw = im.height ?? 1;
+    final h = (hRaw <= 0 ? 1 : hRaw).toDouble();
+    return w / h;
+  }
 
   final rows = <pw.Widget>[];
   for (var start = 0; start < photos.length; start += 2) {
     final end = start + 2 > photos.length ? photos.length : start + 2;
-    final cells = <pw.Widget>[];
-    for (var i = start; i < end; i++) {
-      cells.add(
+    if (end - start == 1 && end == photos.length) {
+      // Foto ganjil: manfaatkan sel kosong, center, dan perbesar proporsional.
+      final aspect = aspectOf(providers[start]);
+      const headerReserve = 3 * 31.7; // judul + POINT + LOKASI
+      final previousRows = (photos.length - 1) ~/ 2;
+      final used = headerReserve + previousRows * (cellHeight + gap);
+      final maxHeight =
+          (PdfPageFormat.a4.height - 72 - used).clamp(140.0, 400.0).toDouble();
+      final height =
+          (fullWidth / aspect).clamp(cellHeight, maxHeight).toDouble();
+      rows.add(
         pw.SizedBox(
-          width: cellWidth,
-          height: cellHeight,
-          child: pw.Image(
-            pw.MemoryImage(photos[i]),
-            fit: pw.BoxFit.contain,
+          width: fullWidth,
+          height: height,
+          child: pw.Center(
+            child: pw.Image(providers[start], fit: pw.BoxFit.contain),
           ),
         ),
       );
+    } else {
+      final cells = <pw.Widget>[];
+      for (var i = start; i < end; i++) {
+        cells.add(
+          pw.SizedBox(
+            width: cellWidth,
+            height: cellHeight,
+            child: pw.Image(providers[i], fit: pw.BoxFit.contain),
+          ),
+        );
+      }
+      rows.add(
+        pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: cells,
+        ),
+      );
     }
-    rows.add(
-      pw.Row(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          ...cells,
-          if (cells.length == 1) pw.SizedBox(width: cellWidth, height: cellHeight),
-        ],
-      ),
-    );
     if (end < photos.length) rows.add(pw.SizedBox(height: gap));
   }
 
@@ -4840,8 +4865,9 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                     itemCount: evidences.length,
                     itemBuilder: (_, index) {
                       final ev = evidences[index];
-                      final activePoints =
-                          ev.points.where((p) => !p.noActivity).length;
+                      final createdLabel =
+                          DateFormat('dd MMM yyyy', 'id_ID').format(ev.updatedAt);
+                      final statusLabel = ev.isFinalized ? 'Selesai' : 'Draft';
                       return Container(
                         margin: const EdgeInsets.only(bottom: 8),
                         decoration: BoxDecoration(
@@ -4855,7 +4881,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                         ),
                         child: ListTile(
                           title: Text(
-                            'EVIDENCE SLA ${ev.bulanLabel.toUpperCase()}',
+                            'EVIDENCE SLA ${ev.lokasi.toUpperCase()} ${ev.bulanLabel.toUpperCase()}',
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Align(
@@ -4874,7 +4900,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
-                                  '${ev.lokasi} • ${ev.bulanLabel} • $activePoints point',
+                                  '$createdLabel - $statusLabel',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -4989,6 +5015,32 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   }
 
   void _markDirty() => _dirty.value = true;
+
+  // 0 = tetap di form, 1 = buang & keluar, 2 = simpan draft lalu keluar.
+  Future<int> _confirmLeaveForm(BuildContext context) async {
+    final result = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Perubahan Belum Disimpan'),
+        content: const Text('Apakah Anda yakin ingin meninggalkan pekerjaan ini?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 1),
+            child: const Text('Ya'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 0),
+            child: const Text('Tidak'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 2),
+            child: const Text('Simpan draft pekerjaan'),
+          ),
+        ],
+      ),
+    );
+    return result ?? 0;
+  }
 
   Future<void> _save() async {
     if (_saving) return;
@@ -5283,17 +5335,31 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyV, control: true):
-            () => _pasteImage(_activePointIndex ?? 0),
-        const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
-            () => _pasteImage(_activePointIndex ?? 0),
-      },
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          appBar: AppBar(
+    return ValueListenableBuilder<bool>(
+      valueListenable: _dirty,
+      builder: (context, dirty, _) => PopScope(
+        canPop: !dirty,
+        onPopInvokedWithResult: (didPop, result) async {
+          if (didPop) return;
+          final action = await _confirmLeaveForm(context);
+          if (!context.mounted) return;
+          if (action == 1) {
+            Navigator.of(context).pop();
+          } else if (action == 2) {
+            await _save();
+          }
+        },
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+                () => _pasteImage(_activePointIndex ?? 0),
+            const SingleActivator(LogicalKeyboardKey.keyV, meta: true):
+                () => _pasteImage(_activePointIndex ?? 0),
+          },
+          child: Focus(
+            autofocus: true,
+            child: Scaffold(
+              appBar: AppBar(
             title: const Text('Evidence SLA'),
         actions: [
           ValueListenableBuilder<bool>(
@@ -5349,7 +5415,9 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
             ),
           ),
         ],
-      ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -5401,9 +5469,10 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       photosByPoint.add(bytes);
     }
 
-    // Susun halaman: point berfoto / noActivity selalu halaman baru (foto > 6
-    // lanjut di halaman berikut dengan header diulang); point tanpa foto yang
-    // berurutan digabung dalam satu halaman.
+    // Susun halaman: point berfoto selalu halaman baru (foto > 6 lanjut di
+    // halaman berikut dengan header diulang). Point tanpa foto — termasuk
+    // noActivity — yang berurutan digabung dalam satu halaman untuk menghemat
+    // kertas; maksimal 4 point per halaman agar tidak overflow.
     final pages = <List<_SlaPdfBlock>>[];
     var headerOnly = <_SlaPdfBlock>[];
 
@@ -5422,11 +5491,11 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
           final end = start + 6 > photos.length ? photos.length : start + 6;
           pages.add([_SlaPdfBlock(i, photos: photos.sublist(start, end))]);
         }
-      } else if (points[i].noActivity) {
-        flushHeaderOnly();
-        pages.add([_SlaPdfBlock(i, noActivity: true)]);
       } else {
-        headerOnly.add(_SlaPdfBlock(i));
+        headerOnly.add(
+          _SlaPdfBlock(i, noActivity: points[i].noActivity),
+        );
+        if (headerOnly.length >= 4) flushHeaderOnly();
       }
     }
     flushHeaderOnly();
@@ -5449,6 +5518,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
           margin: const pw.EdgeInsets.all(0),
           build: (pw.Context context) {
             final children = <pw.Widget>[];
+            var hasNoActivity = false;
             for (var blockIndex = 0; blockIndex < blocks.length; blockIndex++) {
               final block = blocks[blockIndex];
               final showTitle = pageIndex == 0 && blockIndex == 0;
@@ -5462,24 +5532,26 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
                   ],
                 ),
               );
-              if (block.noActivity) {
-                children.add(
-                  pw.Expanded(
-                    child: pw.Center(
-                      child: pw.Text(
-                        'TIDAK ADA KEGIATAN',
-                        style: pw.TextStyle(
-                          font: bold,
-                          fontSize: 18,
-                          color: PdfColor.fromHex('#252525'),
-                        ),
+              if (block.noActivity) hasNoActivity = true;
+              if (block.photos.isNotEmpty) {
+                children.add(buildSlaPhotoGridWidget(block.photos));
+              }
+            }
+            if (hasNoActivity) {
+              children.add(
+                pw.Expanded(
+                  child: pw.Center(
+                    child: pw.Text(
+                      'TIDAK ADA KEGIATAN',
+                      style: pw.TextStyle(
+                        font: bold,
+                        fontSize: 18,
+                        color: PdfColor.fromHex('#5B9BD5'),
                       ),
                     ),
                   ),
-                );
-              } else if (block.photos.isNotEmpty) {
-                children.add(buildSlaPhotoGridWidget(block.photos));
-              }
+                ),
+              );
             }
             return pw.Padding(
               padding: const pw.EdgeInsets.all(36),

@@ -2,6 +2,10 @@
 
 ## v0.4.0-alpha
 
+- Form SLA memakai `PopScope(canPop: !_dirty.value)` + `ValueListenableBuilder` agar tombol back/menu tidak meninggalkan pekerjaan tanpa konfirmasi. Dialog 3 aksi: Ya = buang & keluar, Tidak = tetap di form, Simpan draft pekerjaan = `_saveInner()` (draft) lalu keluar. Validasi lokasi kosong tetap menghalangi keluar.
+- Judul kartu SLA = `EVIDENCE SLA {LOKASI} {BULAN} {TAHUN}`; deskripsi = `updatedAt - Draft/Selesai`. Memakai `updatedAt` daripada menambah `createdAt` (tidak perlu migrasi data lama).
+- PDF SLA: point `noActivity` mengikuti aturan point tanpa foto — berurutan digabung per halaman (maks 4 point untuk menghindari overflow), label biru `#5B9BD5` (warna biru terdeteksi di PDF contoh) ditampilkan sekali per halaman, bukan sekali per point.
+- Foto ganjil SLA: sel kosong di baris terakhir dimanfaatkan dengan menaruh satu foto lebar penuh baris (523 pt), tinggi proporsional dari `pw.MemoryImage.width/height`, di-clamp ke sisa ruang halaman (140–400 pt). Tetap `BoxFit.contain` tanpa crop.
 - Layout PDF SLA mengikuti `OUTPUT CONTOH EVIDENCE SLA.pdf` (diukur presisi via `pypdf`/`pymupdf`, 10 halaman A4): tidak ada halaman judul terpisah; judul `EVIDENCE SLA BULAN ...` di baris pertama halaman 1; semua teks `Calibri-Bold` 18 pt → dipakai `PdfGoogleFonts.carlitoBold()` (padanan metrik Calibri) yang di-cache statis; header center dengan baseline berspasi 31,7 pt; baris lokasi `'LOKASI ...'` tanpa titik dua.
 - Grid foto SLA mengikuti contoh: 2 kolom × 3 baris, sel 259×194 pt, gap 5 pt, margin 36 pt, `BoxFit.contain` (sesuai keputusan user: foto tidak boleh di-crop). Form masih mengizinkan 12 foto/point; foto ke-7+ ditaruh di halaman lanjutan dengan header `POINT n` + `LOKASI` diulang (keputusan user, paling faithful ke contoh).
 - Alur halaman SLA: point berfoto / `noActivity` selalu buka halaman baru; point tanpa foto yang berurutan digabung dalam satu halaman (contoh POINT 2 + POINT 3 di halaman 2). Point tanpa foto tidak menampilkan `BELUM ADA FOTO` (keputusan user) — hanya header + lokasi.

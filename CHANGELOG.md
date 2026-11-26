@@ -2,6 +2,10 @@
 
 ## v0.4.0-alpha
 
+- Form SLA: keluar dengan perubahan belum disimpan kini memunculkan konfirmasi 3 aksi — **Ya** (buang & keluar), **Tidak** (tetap di form), **Simpan draft pekerjaan** (simpan lalu keluar).
+- Daftar SLA: judul kartu jadi `EVIDENCE SLA {LOKASI} {BULAN} {TAHUN}`; deskripsi jadi `{tanggal updatedAt} - Draft/Selesai`.
+- PDF SLA: point `noActivity` yang berurutan digabung jadi satu halaman (maks 4 point) dengan satu label `TIDAK ADA KEGIATAN` berwarna biru `#5B9BD5` — menghemat kertas saat print.
+- Grid foto SLA: foto ganjil di baris terakhir memakai sel kosong — di-center dan diperbesar proporsional lebar penuh baris, dibatasi sisa ruang halaman (tanpa crop).
 - Layout PDF SLA disamakan dengan `OUTPUT CONTOH EVIDENCE SLA.pdf`: tanpa halaman judul terpisah (judul jadi baris pertama halaman 1), semua teks Calibri-Bold 18 pt (via `carlitoBold`) center dengan jarak 31,7 pt, baris `LOKASI` tanpa titik dua, grid 2 kolom × 3 baris sel 259×194 pt gap 5 pt margin 36 pt, foto `contain` tanpa crop, maks 6 foto per halaman (sisa lanjut halaman baru dengan header diulang), point tanpa foto hanya menampilkan header, dan `TIDAK ADA KEGIATAN` berupa teks gelap `#252525` di tengah halaman (kotak merah dihapus). Point tanpa foto berurutan kini boleh berbagi halaman (contoh: POINT 2 + POINT 3).
 - Performa: overlay loading kini memakai `ValueNotifier<int> busy` + `ValueListenableBuilder`, tidak lagi memicu `notifyListeners()`/rebuild seluruh `MaterialApp` saat save/upload.
 - Performa: `ImageStorage.loadImage()` menyimpan cache byte (maks 32 entri); `buildPdf()` dan render PDF SLA tidak lagi memeriksa eksistensi file dua kali per foto.
