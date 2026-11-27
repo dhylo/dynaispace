@@ -5798,28 +5798,36 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     );
   }
 
-  Widget _paper(double pageWidth, double pageHeight) {
+  // Menyerupai PdfPreviewPage bawaan printing: kertas putih, shadow tipis,
+  // margin simetris, dan rasio halaman dijaga lewat AspectRatio.
+  Widget _paper() {
+    final raster = _pageSize;
+    final aspectRatio = raster == null || raster.height <= 0
+        ? _pdfPageW / _pdfPageH
+        : raster.width / raster.height;
     return Center(
-      child: Container(
-        margin: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 920),
+        child: Container(
+          margin: const EdgeInsets.only(
+            left: 20,
+            top: 8,
+            right: 20,
+            bottom: 12,
+          ),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            boxShadow: <BoxShadow>[
+              BoxShadow(offset: Offset(0, 3), blurRadius: 5),
+            ],
+          ),
+          child: AspectRatio(
+            aspectRatio: aspectRatio,
+            child: _pageImage == null
+                ? const SizedBox()
+                : Image(image: _pageImage!, fit: BoxFit.cover),
+          ),
         ),
-        child: _pageImage == null
-            ? SizedBox(width: pageWidth, height: pageHeight)
-            : Image(
-                image: _pageImage!,
-                width: pageWidth,
-                height: pageHeight,
-                fit: BoxFit.contain,
-              ),
       ),
     );
   }
@@ -5836,12 +5844,6 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
       border: Border.all(color: colors.outlineVariant),
     );
     final labelStyle = TextStyle(fontSize: 11, color: colors.onSurface);
-    final rasterSize = _pageSize;
-    final pageWidth =
-        rasterSize == null || rasterSize.width > 920 ? 920.0 : rasterSize.width;
-    final pageHeight = rasterSize == null
-        ? pageWidth * _pdfPageH / _pdfPageW
-        : pageWidth * rasterSize.height / rasterSize.width;
 
     return Focus(
       focusNode: _focusNode,
@@ -5873,7 +5875,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                         setState(() => _scale = current);
                       }
                     },
-                    child: _paper(pageWidth, pageHeight),
+                    child: _paper(),
                   ),
                 ),
               ),

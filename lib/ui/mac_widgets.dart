@@ -205,12 +205,7 @@ class MacSidebar extends StatelessWidget {
           _themeSwitch(context),
           const SizedBox(height: 10),
           Text(
-            'Inspeksi & Monitoring',
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'v$_appVersion',
+            'v$_appVersion · © TAPAS',
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
           ),
         ],

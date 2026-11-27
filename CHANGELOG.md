@@ -2,6 +2,8 @@
 
 ## v0.4.0-alpha
 
+- Preview: kertas kini mengikuti gaya `PdfPreviewPage` bawaan `printing` (putih, shadow tipis, margin simetris, `AspectRatio` + `BoxFit.cover`) agar tampil seperti halaman A4 standar; raster langsung tetap dipakai.
+- Sidebar footer jadi satu baris: `v0.4.0-alpha+1 · © TAPAS` (deskripsi "Inspeksi & Monitoring" dihapus).
 - Sidebar: logo aplikasi memakai `assets/images/logo_tamesti.png`, menu **Evidence SLA Bulanan** ditambahkan setelah Inspeksi Bulanan, kontrol Tampilan dipindah ke bawah, dan versi `v0.4.0-alpha+1` ditampilkan di footer (belum ada pengecek update otomatis).
 - Ikon Windows (`app_icon.ico`) dan Android (`mipmap-*/ic_launcher.png`) digenerate ulang dari `logo_tamesti.png`.
 - Preview: label "A4" dihapus; rasio kertas tetap dari hasil raster.
