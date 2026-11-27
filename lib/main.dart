@@ -1197,40 +1197,68 @@ class LocationPage extends StatelessWidget {
 }
 
 Future<void> editLocation(BuildContext context, {Location? value}) async {
-  final controller = TextEditingController(text: value?.name ?? '');
   final result = await showDialog<Location>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(value == null ? 'Tambah Lokasi' : 'Edit Lokasi'),
+    builder: (_) => _LocationDialog(value: value),
+  );
+  if (result != null && context.mounted) {
+    await StoreScope.of(context).saveLocation(result);
+  }
+}
+
+class _LocationDialog extends StatefulWidget {
+  final Location? value;
+
+  const _LocationDialog({this.value});
+
+  @override
+  State<_LocationDialog> createState() => _LocationDialogState();
+}
+
+class _LocationDialogState extends State<_LocationDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.value?.name ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.value == null ? 'Tambah Lokasi' : 'Edit Lokasi'),
       content: TextField(
-        controller: controller,
+        controller: _controller,
         autofocus: true,
         decoration: const InputDecoration(labelText: 'Nama lokasi'),
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Batal'),
         ),
         FilledButton(
           onPressed: () {
-            if (controller.text.trim().isEmpty) return;
+            if (_controller.text.trim().isEmpty) return;
             Navigator.pop(
-              dialogContext,
+              context,
               Location(
-                id: value?.id ?? _locationId(controller.text),
-                name: controller.text,
+                id: widget.value?.id ?? _locationId(_controller.text),
+                name: _controller.text,
               ),
             );
           },
           child: const Text('Simpan'),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  if (result != null && context.mounted) {
-    await StoreScope.of(context).saveLocation(result);
+    );
   }
 }
 
@@ -1396,84 +1424,108 @@ Future<void> selectUnit(
   String? selectedId,
   ValueChanged<String> onSelected,
 ) async {
-  final controller = TextEditingController();
-  var filtered = List<Unit>.from(store.units);
   final result = await showDialog<String>(
     context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setDialogState) {
-        void filter(String value) {
-          final query = value.trim().toLowerCase();
-          setDialogState(() {
-            filtered = store.units.where((unit) {
-              final location = store.locationNameFor(unit).toLowerCase();
-              return unit.name.toLowerCase().contains(query) ||
-                  location.contains(query);
-            }).toList();
-          });
-        }
+    builder: (_) => _UnitPickerDialog(store: store, selectedId: selectedId),
+  );
+  if (result != null) onSelected(result);
+}
 
-        return AlertDialog(
-          title: const Text('Pilih Unit / Lokasi'),
-          content: SizedBox(
-            width: 520,
-            height: 480,
-            child: Column(
-              children: [
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  onChanged: filter,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Cari unit atau lokasi...',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: filtered.isEmpty
-                      ? const Center(child: Text('Unit tidak ditemukan.'))
-                      : ListView.separated(
-                          itemCount: filtered.length,
-                          separatorBuilder: (_, _) => const Divider(height: 1),
-                          itemBuilder: (_, index) {
-                            final unit = filtered[index];
-                            final location = store.locationNameFor(unit);
-                            return ListTile(
-                              selected: unit.id == selectedId,
-                              leading: const Icon(
-                                Icons.business_outlined,
-                                size: 19,
-                              ),
-                              title: Text(
-                                unit.name,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                location,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: () =>
-                                  Navigator.pop(dialogContext, unit.id),
-                            );
-                          },
-                        ),
-                ),
-              ],
+class _UnitPickerDialog extends StatefulWidget {
+  final AppStore store;
+  final String? selectedId;
+
+  const _UnitPickerDialog({required this.store, this.selectedId});
+
+  @override
+  State<_UnitPickerDialog> createState() => _UnitPickerDialogState();
+}
+
+class _UnitPickerDialogState extends State<_UnitPickerDialog> {
+  late final TextEditingController _controller;
+  late List<Unit> _filtered;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController();
+    _filtered = List<Unit>.from(widget.store.units);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _filter(String value) {
+    final query = value.trim().toLowerCase();
+    setState(() {
+      _filtered = widget.store.units.where((unit) {
+        final location = widget.store.locationNameFor(unit).toLowerCase();
+        return unit.name.toLowerCase().contains(query) ||
+            location.contains(query);
+      }).toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Pilih Unit / Lokasi'),
+      content: SizedBox(
+        width: 520,
+        height: 480,
+        child: Column(
+          children: [
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              onChanged: _filter,
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.search),
+                hintText: 'Cari unit atau lokasi...',
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
+            const SizedBox(height: 12),
+            Expanded(
+              child: _filtered.isEmpty
+                  ? const Center(child: Text('Unit tidak ditemukan.'))
+                  : ListView.separated(
+                      itemCount: _filtered.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (_, index) {
+                        final unit = _filtered[index];
+                        return ListTile(
+                          selected: unit.id == widget.selectedId,
+                          leading: const Icon(
+                            Icons.business_outlined,
+                            size: 19,
+                          ),
+                          title: Text(
+                            unit.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            widget.store.locationNameFor(unit),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => Navigator.pop(context, unit.id),
+                        );
+                      },
+                    ),
             ),
           ],
-        );
-      },
-    ),
-  );
-  controller.dispose();
-  if (result != null) onSelected(result);
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+      ],
+    );
+  }
 }
 
 Future<void> editUnit(BuildContext context, {Unit? value}) async {
@@ -1604,12 +1656,14 @@ class PicPage extends StatelessWidget {
               itemBuilder: (context, index) {
                 final person = store.pics[index];
                 final theme = Theme.of(context);
-                return Container(
+                return Card(
                   margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
+                  color: theme.colorScheme.surface,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                    side: BorderSide(color: theme.colorScheme.outlineVariant),
                   ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -1786,12 +1840,14 @@ class StaffPage extends StatelessWidget {
                 final theme = Theme.of(context);
                 final hasSig = person.signature != null;
 
-                return Container(
+                return Card(
                   margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.surface,
+                  color: theme.colorScheme.surface,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                    side: BorderSide(color: theme.colorScheme.outlineVariant),
                   ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -2453,14 +2509,16 @@ class _InspectionListPageState extends State<InspectionListPage> {
                           : store.locationNameFor(unit);
                       final theme = Theme.of(context);
 
-                      return Container(
+                      return Card(
                         margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
+                        color: theme.colorScheme.surface,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             MacMetrics.cardRadius,
                           ),
-                          border: Border.all(
+                          side: BorderSide(
                             color: theme.colorScheme.outlineVariant,
                           ),
                         ),
@@ -4864,14 +4922,16 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                       final createdLabel =
                           DateFormat('dd MMM yyyy', 'id_ID').format(ev.updatedAt);
                       final statusLabel = ev.isFinalized ? 'Selesai' : 'Draft';
-                      return Container(
+                      return Card(
                         margin: const EdgeInsets.only(bottom: 8),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surface,
+                        color: theme.colorScheme.surface,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             MacMetrics.cardRadius,
                           ),
-                          border: Border.all(
+                          side: BorderSide(
                             color: theme.colorScheme.outlineVariant,
                           ),
                         ),
