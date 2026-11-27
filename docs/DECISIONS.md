@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- Identitas aplikasi: satu aset `assets/images/logo_tamesti.png` dipakai untuk logo sidebar, ikon PDF, `app_icon.ico` Windows (multi-resolusi), dan `ic_launcher.png` Android per density. Tidak menambah dependency `flutter_launcher_icons`; generate ikon sekali lewat PIL.
+- Sidebar: menu Evidence SLA Bulanan ditambahkan (navigasi sudah ada di `_navigateMacMenu`). Kontrol Tampilan dipindah ke bawah `Spacer`; versi ditampilkan dari konstanta `_appVersion` yang disamakan dengan `pubspec.yaml`. Tidak ada pengecek update otomatis — build didistribusikan manual.
+- Label "A4" di preview dihapus karena menyesatkan; ukuran kertas tetap dihitung dari raster.
 - `Printing.raster` memakai indeks halaman **0-based** (`pages: [0,1]` = halaman 1–2 menurut README `printing`). Kode sebelumnya mengirim `[pageIndex+1]`, sehingga halaman 1 hilang di preview Inspeksi maupun SLA dan halaman berikutnya kosong. Sekarang `pages: [_pageIndex]`.
 - Hitungan halaman: regex `/Type /Page(?!s)` menghitung dobel pada PDF hasil tanda tangan (incremental update menulis ulang objek). Dedup dengan nomor objek terdekat (`(\d+) 0 obj` sebelum match) → terverifikasi 1 halaman untuk PDF uji dan 10 untuk PDF contoh.
 - Preview raster dinaikkan ke 120 dpi; ukuran kertas diambil dari `PdfRaster.width/height` (dibatasi lebar 920) dan diberi label A4. Export/Print/Bagikan tetap memakai byte asli, tidak dipengaruhi dpi preview.

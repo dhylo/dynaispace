@@ -5898,8 +5898,6 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                           '${(_scale * 100).round()}%',
                           style: labelStyle,
                         ),
-                        const SizedBox(width: 4),
-                        Text('A4', style: labelStyle),
                         SizedBox(
                           width: 220,
                           child: Slider(

@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- Sidebar: logo aplikasi memakai `assets/images/logo_tamesti.png`, menu **Evidence SLA Bulanan** ditambahkan setelah Inspeksi Bulanan, kontrol Tampilan dipindah ke bawah, dan versi `v0.4.0-alpha+1` ditampilkan di footer (belum ada pengecek update otomatis).
+- Ikon Windows (`app_icon.ico`) dan Android (`mipmap-*/ic_launcher.png`) digenerate ulang dari `logo_tamesti.png`.
+- Preview: label "A4" dihapus; rasio kertas tetap dari hasil raster.
 - Perbaikan urutan halaman preview (SLA & Inspeksi): `Printing.raster` memakai indeks 0-based, jadi halaman 1 tidak lagi hilang/terlewat. Jumlah halaman dihitung dengan dedup nomor objek PDF agar PDF bertanda tangan tidak kehitung lebih banyak. DPI preview naik ke 120; ukuran kertas diambil dari hasil raster dengan label A4.
 - Mode Tampilan **Sistem**: warna kartu kini mengikuti `MediaQuery.platformBrightness` (bukan `Theme.of(context).brightness`), sehingga tidak terbalik lagi.
 - Preview PDF tidak lagi memakai `PdfPreview`: halaman di-raster langsung lewat `Printing.raster(pages:[n], dpi:90)` → PNG. Urutan halaman pasti, tidak ada loading macet, dan pindah halaman membatalkan raster lama lewat token.

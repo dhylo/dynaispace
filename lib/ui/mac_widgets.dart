@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 
 import 'mac_tokens.dart';
 
+// Samakan dengan `version` di pubspec.yaml.
+const _appVersion = '0.4.0-alpha+1';
+
 class MacThemeScope extends InheritedWidget {
   final ThemeMode mode;
   final ValueChanged<ThemeMode> onChanged;
@@ -170,7 +173,12 @@ class MacSidebar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 18),
             child: Row(
               children: [
-                Icon(Icons.insights_outlined, color: colors.primary, size: 22),
+                Image.asset(
+                  'assets/images/logo_tamesti.png',
+                  width: 22,
+                  height: 22,
+                  fit: BoxFit.contain,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Laporan',
@@ -186,17 +194,24 @@ class MacSidebar extends StatelessWidget {
           _label(context, 'Menu'),
           _item(context, 'Beranda', Icons.home_outlined),
           _item(context, 'Inspeksi Bulanan', Icons.fact_check_outlined),
+          _item(context, 'Evidence SLA Bulanan', Icons.calendar_month_outlined),
           const SizedBox(height: 14),
           _label(context, 'Master Data'),
           _item(context, 'Pengaturan Master', Icons.settings_outlined),
           const SizedBox(height: 14),
           _label(context, 'Keamanan'),
           _item(context, 'Verifikasi Dokumen', Icons.verified_user_outlined),
-          _themeSwitch(context),
           const Spacer(),
+          _themeSwitch(context),
+          const SizedBox(height: 10),
           Text(
             'Inspeksi & Monitoring',
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 11),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'v$_appVersion',
+            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
           ),
         ],
       ),
