@@ -50,9 +50,14 @@ const _pdfContentW = _pdfPageW - _pdfPagePadLeft - _pdfPagePadRight;
   BuildContext context,
 ) {
   final mode = MacThemeScope.of(context).mode;
-  final light = mode == ThemeMode.light ||
-      (mode == ThemeMode.system &&
-          Theme.of(context).brightness == Brightness.light);
+  final light = switch (mode) {
+    ThemeMode.light => true,
+    ThemeMode.dark => false,
+    // Sistem: baca brightness platform, bukan Theme.of(context) yang bisa
+    // berbeda dengan tema yang dipakai sidebar/jendela.
+    ThemeMode.system =>
+      MediaQuery.of(context).platformBrightness == Brightness.light,
+  };
   return (
     bg: light ? MacColors.surfaceLight : MacColors.surfaceDark,
     onSurface: light ? MacColors.textLight : MacColors.textDark,
@@ -5635,6 +5640,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   final _controller = TransformationController();
   final _focusNode = FocusNode();
   MemoryImage? _pageImage;
+  Size? _pageSize;
   Uint8List? _bytes;
   int _pageIndex = 0;
   int _pageCount = 0;
@@ -5667,11 +5673,21 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     super.dispose();
   }
 
-  // Hitung halaman dari byte PDF (objek /Type /Page, bukan /Pages).
-  int _countPages(Uint8List bytes) =>
-      RegExp(r'/Type\s*/Page(?!s)')
-          .allMatches(String.fromCharCodes(bytes))
-          .length;
+  // Hitung halaman dari byte PDF. PDF hasil tanda tangan punya objek duplikat
+  // (incremental update), jadi dedup berdasarkan nomor objek terdekat.
+  int _countPages(Uint8List bytes) {
+    final text = String.fromCharCodes(bytes);
+    final objects = RegExp(r'(\d+)\s+0\s+obj');
+    final ids = <String>{};
+    for (final match in RegExp(r'/Type\s*/Page(?!s)').allMatches(text)) {
+      final before = text.substring(0, match.start);
+      final obj = objects.allMatches(before).lastOrNull;
+      if (obj != null) ids.add(obj.group(1)!);
+    }
+    return ids.isEmpty
+        ? RegExp(r'/Type\s*/Page(?!s)').allMatches(text).length
+        : ids.length;
+  }
 
   Future<void> _prepare() async {
     try {
@@ -5694,13 +5710,15 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     try {
       await for (final page in Printing.raster(
         bytes,
-        pages: [_pageIndex + 1],
-        dpi: 90,
+        // Printing.raster memakai indeks 0-based (README: [0, 1] = halaman 1-2).
+        pages: [_pageIndex],
+        dpi: 120,
       )) {
         final png = await page.toPng();
         if (token != _rasterToken || !mounted) return;
         setState(() {
           _pageImage = MemoryImage(png);
+          _pageSize = Size(page.width.toDouble(), page.height.toDouble());
           _loading = false;
         });
         return;
@@ -5818,8 +5836,12 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
       border: Border.all(color: colors.outlineVariant),
     );
     final labelStyle = TextStyle(fontSize: 11, color: colors.onSurface);
-    const pageWidth = 920.0;
-    final pageHeight = pageWidth * _pdfPageH / _pdfPageW;
+    final rasterSize = _pageSize;
+    final pageWidth =
+        rasterSize == null || rasterSize.width > 920 ? 920.0 : rasterSize.width;
+    final pageHeight = rasterSize == null
+        ? pageWidth * _pdfPageH / _pdfPageW
+        : pageWidth * rasterSize.height / rasterSize.width;
 
     return Focus(
       focusNode: _focusNode,
@@ -5876,6 +5898,8 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                           '${(_scale * 100).round()}%',
                           style: labelStyle,
                         ),
+                        const SizedBox(width: 4),
+                        Text('A4', style: labelStyle),
                         SizedBox(
                           width: 220,
                           child: Slider(

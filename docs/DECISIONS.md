@@ -2,6 +2,10 @@
 
 ## v0.4.0-alpha
 
+- `Printing.raster` memakai indeks halaman **0-based** (`pages: [0,1]` = halaman 1–2 menurut README `printing`). Kode sebelumnya mengirim `[pageIndex+1]`, sehingga halaman 1 hilang di preview Inspeksi maupun SLA dan halaman berikutnya kosong. Sekarang `pages: [_pageIndex]`.
+- Hitungan halaman: regex `/Type /Page(?!s)` menghitung dobel pada PDF hasil tanda tangan (incremental update menulis ulang objek). Dedup dengan nomor objek terdekat (`(\d+) 0 obj` sebelum match) → terverifikasi 1 halaman untuk PDF uji dan 10 untuk PDF contoh.
+- Preview raster dinaikkan ke 120 dpi; ukuran kertas diambil dari `PdfRaster.width/height` (dibatasi lebar 920) dan diberi label A4. Export/Print/Bagikan tetap memakai byte asli, tidak dipengaruhi dpi preview.
+- `_cardPalette` untuk `ThemeMode.system` memakai `MediaQuery.platformBrightness` — `Theme.of(context).brightness` terbukti bisa tidak sinkron dengan sidebar pada mode Sistem.
 - `PdfPreview` akhirnya dibuang dari `_ZoomablePdfPreview` karena berulang kali macet saat pindah halaman. Raster langsung: `Printing.raster(bytes, pages: [pageIndex+1], dpi: 90)` → `toPng()` → `MemoryImage`. `_rasterToken` membatalkan hasil lama; `cacheKey` (dari `_rev` Inspeksi) memicu raster ulang saat byte PDF berubah (TTD di-toggle).
 - Zoom focal point: wheel/Ctrl+scroll memakai `PointerScrollEvent.localPosition`, pinch ditangani `InteractiveViewer` (sudah focal-aware). Tombol/slider sengaja memakai pusat viewport (`RenderBox.size.center`) agar prediktabel, bukan posisi mouse terakhir.
 - Warna kartu: `Theme.of(context).colorScheme.surface` terbukti bisa bertabrakan dengan sidebar saat mode diganti. Helper `_cardPalette(context)` membaca `MacThemeScope.mode` dan memetakan Terang→`surfaceLight/textLight`, Gelap→`surfaceDark/textDark`, Sistem→brightness. Semua kartu daftar memakai helper yang sama.

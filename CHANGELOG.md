@@ -2,6 +2,8 @@
 
 ## v0.4.0-alpha
 
+- Perbaikan urutan halaman preview (SLA & Inspeksi): `Printing.raster` memakai indeks 0-based, jadi halaman 1 tidak lagi hilang/terlewat. Jumlah halaman dihitung dengan dedup nomor objek PDF agar PDF bertanda tangan tidak kehitung lebih banyak. DPI preview naik ke 120; ukuran kertas diambil dari hasil raster dengan label A4.
+- Mode Tampilan **Sistem**: warna kartu kini mengikuti `MediaQuery.platformBrightness` (bukan `Theme.of(context).brightness`), sehingga tidak terbalik lagi.
 - Preview PDF tidak lagi memakai `PdfPreview`: halaman di-raster langsung lewat `Printing.raster(pages:[n], dpi:90)` → PNG. Urutan halaman pasti, tidak ada loading macet, dan pindah halaman membatalkan raster lama lewat token.
 - Zoom wheel/Ctrl+scroll & pinch sekarangmembersihkan focal point (kursor/jari); tombol `+/−` dan slider zoom dari tengah kertas.
 - Warna kartu (Inspeksi, SLA, PIC, Staff) kini diambil eksplisit dari mode Tampilan Terang/Gelap, tidak lagi terbalik saat ganti tema.
