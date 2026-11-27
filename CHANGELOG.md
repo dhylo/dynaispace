@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- Preview PDF tidak lagi memakai `PdfPreview`: halaman di-raster langsung lewat `Printing.raster(pages:[n], dpi:90)` → PNG. Urutan halaman pasti, tidak ada loading macet, dan pindah halaman membatalkan raster lama lewat token.
+- Zoom wheel/Ctrl+scroll & pinch sekarangmembersihkan focal point (kursor/jari); tombol `+/−` dan slider zoom dari tengah kertas.
+- Warna kartu (Inspeksi, SLA, PIC, Staff) kini diambil eksplisit dari mode Tampilan Terang/Gelap, tidak lagi terbalik saat ganti tema.
 - Preview PDF mengikuti model viewer modern: kontrol zoom atas (`persentase + slider + −/+`) dan navigasi bawah tengah (`|‹ ‹ n/total › ›|`), swipe tetap aktif. Tombol **Print/Bagikan** dipindah ke header. Overlay dan judul kartu kini memakai warna `colorScheme` eksplisit agar terbaca di mode gelap.
 - Perbaikan preview gepeng & loading: `BoxFit.contain`, `PdfPreview` tidak di-remount tiap pindah halaman (raster ulang dipicu callback `build` baru), dan `Theme(light)` pada preview dihapus.
 - Preview PDF sekarang **1 halaman per layar** (lebih ringan): hanya halaman aktif yang di-raster lewat `pages: [n]`, navigasi dengan **geser kiri/kanan** atau tombol `‹ / ›` + indikator `n / total`.

@@ -2,6 +2,9 @@
 
 ## v0.4.0-alpha
 
+- `PdfPreview` akhirnya dibuang dari `_ZoomablePdfPreview` karena berulang kali macet saat pindah halaman. Raster langsung: `Printing.raster(bytes, pages: [pageIndex+1], dpi: 90)` → `toPng()` → `MemoryImage`. `_rasterToken` membatalkan hasil lama; `cacheKey` (dari `_rev` Inspeksi) memicu raster ulang saat byte PDF berubah (TTD di-toggle).
+- Zoom focal point: wheel/Ctrl+scroll memakai `PointerScrollEvent.localPosition`, pinch ditangani `InteractiveViewer` (sudah focal-aware). Tombol/slider sengaja memakai pusat viewport (`RenderBox.size.center`) agar prediktabel, bukan posisi mouse terakhir.
+- Warna kartu: `Theme.of(context).colorScheme.surface` terbukti bisa bertabrakan dengan sidebar saat mode diganti. Helper `_cardPalette(context)` membaca `MacThemeScope.mode` dan memetakan Terang→`surfaceLight/textLight`, Gelap→`surfaceDark/textDark`, Sistem→brightness. Semua kartu daftar memakai helper yang sama.
 - Model preview diubah ke pola viewer PDF umum: zoom di atas (persentase + slider + tombol), navigasi di bawah (first/prev/`n/total`/next/last), swipe sebagai shortcut. Print/Bagikan naik ke header supaya kanvas bersih.
 - `PdfPreview` tidak di-remount lewat `ValueKey(pageIndex)` lagi (remount menyebabkan loading macet). Cek source `printing`: `PdfPreview.didUpdateWidget` membuat `PdfPreviewData` baru ketika referensi `build` berubah, dan `PdfPreviewCustom.didUpdateWidget` lalu me-raster. Jadi `_goToPage()` membuat closure `build` baru + menaikkan token; `pages: [n]` tetap dipakai.
 - Gambar halaman memakai `BoxFit.contain` dengan rasio dari `PdfPreviewPageData.aspectRatio` (bukan `fill`) agar tidak gepeng.

@@ -38,10 +38,28 @@ const _sigNameTop = 84.0;
 const _sigFooterH = 140.0;
 
 const _pdfPageW = 595.28;
+const _pdfPageH = 841.89;
 const _pdfPagePadLeft = 42.0;
 const _pdfPagePadTop = 35.0;
 const _pdfPagePadRight = 42.0;
 const _pdfContentW = _pdfPageW - _pdfPagePadLeft - _pdfPagePadRight;
+
+// Warna kartu diambil eksplisit dari mode Tampilan, bukan Theme.of(context),
+// agar tidak terbalik saat user berganti Terang/Gelap.
+({Color bg, Color onSurface, Color onVariant, Color outline}) _cardPalette(
+  BuildContext context,
+) {
+  final mode = MacThemeScope.of(context).mode;
+  final light = mode == ThemeMode.light ||
+      (mode == ThemeMode.system &&
+          Theme.of(context).brightness == Brightness.light);
+  return (
+    bg: light ? MacColors.surfaceLight : MacColors.surfaceDark,
+    onSurface: light ? MacColors.textLight : MacColors.textDark,
+    onVariant: light ? MacColors.secondaryLight : MacColors.secondaryDark,
+    outline: light ? MacColors.separatorLight : MacColors.separatorDark,
+  );
+}
 
 double _pdfRowHeight(int findingCount) {
   return findingCount <= 3 ? 108.0 : (324.0 / findingCount).clamp(48.0, 108.0);
@@ -1656,14 +1674,15 @@ class PicPage extends StatelessWidget {
               itemBuilder: (context, index) {
                 final person = store.pics[index];
                 final theme = Theme.of(context);
+                final palette = _cardPalette(context);
                 return Card(
                   margin: const EdgeInsets.only(bottom: 10),
-                  color: theme.colorScheme.surface,
+                  color: palette.bg,
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
-                    side: BorderSide(color: theme.colorScheme.outlineVariant),
+                    side: BorderSide(color: palette.outline),
                   ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -1686,7 +1705,7 @@ class PicPage extends StatelessWidget {
                     title: Text(
                       person.name,
                       style: TextStyle(
-                        color: theme.colorScheme.onSurface,
+                        color: palette.onSurface,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
@@ -1696,7 +1715,7 @@ class PicPage extends StatelessWidget {
                           ? 'Jabatan belum diisi'
                           : person.position,
                       style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: palette.onVariant,
                         fontSize: 12,
                       ),
                     ),
@@ -1839,16 +1858,17 @@ class StaffPage extends StatelessWidget {
               itemBuilder: (context, index) {
                 final person = store.staff[index];
                 final theme = Theme.of(context);
+                final palette = _cardPalette(context);
                 final hasSig = person.signature != null;
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 10),
-                  color: theme.colorScheme.surface,
+                  color: palette.bg,
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
-                    side: BorderSide(color: theme.colorScheme.outlineVariant),
+                    side: BorderSide(color: palette.outline),
                   ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -1872,7 +1892,7 @@ class StaffPage extends StatelessWidget {
                     title: Text(
                       person.name,
                       style: TextStyle(
-                        color: theme.colorScheme.onSurface,
+                        color: palette.onSurface,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
@@ -1882,7 +1902,7 @@ class StaffPage extends StatelessWidget {
                           ? 'Jabatan belum diisi'
                           : person.position,
                       style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: palette.onVariant,
                         fontSize: 12,
                       ),
                     ),
@@ -1905,9 +1925,7 @@ class StaffPage extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: hasSig
-                                  ? Colors.green
-                                  : theme.colorScheme.onSurfaceVariant,
+                              color: hasSig ? Colors.green : palette.onVariant,
                             ),
                           ),
                         ),
@@ -2510,19 +2528,18 @@ class _InspectionListPageState extends State<InspectionListPage> {
                           ? '-'
                           : store.locationNameFor(unit);
                       final theme = Theme.of(context);
+                      final palette = _cardPalette(context);
 
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
-                        color: theme.colorScheme.surface,
+                        color: palette.bg,
                         surfaceTintColor: Colors.transparent,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             MacMetrics.cardRadius,
                           ),
-                          side: BorderSide(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
+                          side: BorderSide(color: palette.outline),
                         ),
                         child: ListTile(
                           contentPadding: const EdgeInsets.symmetric(
@@ -2532,7 +2549,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                           title: Text(
                             unitName,
                             style: TextStyle(
-                              color: theme.colorScheme.onSurface,
+                              color: palette.onSurface,
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
                             ),
@@ -4801,8 +4818,8 @@ class _PdfPageState extends State<PdfPage> {
           const SizedBox(width: 16),
         ],
         child: _ZoomablePdfPreview(
-          cacheKey: _rev,
           build: (_) async => _currentBytes,
+          cacheKey: _rev,
         ),
       ),
     );
@@ -4946,24 +4963,23 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                       final createdLabel =
                           DateFormat('dd MMM yyyy', 'id_ID').format(ev.updatedAt);
                       final statusLabel = ev.isFinalized ? 'Selesai' : 'Draft';
+                      final palette = _cardPalette(context);
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
-                        color: theme.colorScheme.surface,
+                        color: palette.bg,
                         surfaceTintColor: Colors.transparent,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
                             MacMetrics.cardRadius,
                           ),
-                          side: BorderSide(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
+                          side: BorderSide(color: palette.outline),
                         ),
                         child: ListTile(
                           title: Text(
                             'EVIDENCE SLA ${ev.lokasi.toUpperCase()} ${ev.bulanLabel.toUpperCase()}',
                             style: TextStyle(
-                              color: theme.colorScheme.onSurface,
+                              color: palette.onSurface,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -5618,23 +5634,30 @@ class _ZoomablePdfPreview extends StatefulWidget {
 class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   final _controller = TransformationController();
   final _focusNode = FocusNode();
-  double _scale = 1;
-  bool _ctrlHeld = false;
+  MemoryImage? _pageImage;
+  Uint8List? _bytes;
   int _pageIndex = 0;
   int _pageCount = 0;
-  int _buildToken = 0;
-  late Future<Uint8List> Function(PdfPageFormat) _currentBuild;
+  int _rasterToken = 0;
+  bool _loading = true;
+  double _scale = 1;
+  bool _ctrlHeld = false;
 
   @override
   void initState() {
     super.initState();
-    _currentBuild = (format) => _buildFor(format, _buildToken);
-    widget.build(PdfPageFormat.a4).then((bytes) {
-      final count = _countPages(bytes);
-      if (count > 0 && count != _pageCount && mounted) {
-        setState(() => _pageCount = count);
-      }
-    }, onError: (_) {});
+    _prepare();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ZoomablePdfPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cacheKey != widget.cacheKey) {
+      _rasterToken++;
+      _pageImage = null;
+      _loading = true;
+      _prepare();
+    }
   }
 
   @override
@@ -5650,13 +5673,42 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
           .allMatches(String.fromCharCodes(bytes))
           .length;
 
-  Future<Uint8List> _buildFor(PdfPageFormat format, int token) async {
-    final bytes = await widget.build(format);
-    final count = _countPages(bytes);
-    if (token == _buildToken && count > 0 && count != _pageCount && mounted) {
-      setState(() => _pageCount = count);
+  Future<void> _prepare() async {
+    try {
+      final bytes = await widget.build(PdfPageFormat.a4);
+      _bytes = bytes;
+      final count = _countPages(bytes);
+      if (!mounted) return;
+      setState(() => _pageCount = count > 0 ? count : 1);
+      await _rasterPage();
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
     }
-    return bytes;
+  }
+
+  Future<void> _rasterPage() async {
+    final bytes = _bytes;
+    if (bytes == null) return;
+    final token = ++_rasterToken;
+    if (mounted) setState(() => _loading = true);
+    try {
+      await for (final page in Printing.raster(
+        bytes,
+        pages: [_pageIndex + 1],
+        dpi: 90,
+      )) {
+        final png = await page.toPng();
+        if (token != _rasterToken || !mounted) return;
+        setState(() {
+          _pageImage = MemoryImage(png);
+          _loading = false;
+        });
+        return;
+      }
+      if (token == _rasterToken && mounted) setState(() => _loading = false);
+    } catch (_) {
+      if (token == _rasterToken && mounted) setState(() => _loading = false);
+    }
   }
 
   void _goToPage(int index) {
@@ -5667,10 +5719,9 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
       _pageIndex = next;
       _controller.value = Matrix4.identity();
       _scale = 1;
-      _buildToken++;
-      // PdfPreviewCustom hanya me-raster ulang kalau referensi build berubah.
-      _currentBuild = (format) => _buildFor(format, _buildToken);
+      _pageImage = null;
     });
+    _rasterPage();
   }
 
   void _handleHorizontalDrag(DragEndDetails details) {
@@ -5697,74 +5748,60 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     return KeyEventResult.ignored;
   }
 
-  void _applyScale(double value) {
+  // focal == null → zoom dari tengah kertas (tombol/slider).
+  // focal != null → zoom dari titik kursor (wheel/pinch).
+  void _applyScaleAt(double value, Offset? focal) {
     final next = value.clamp(1.0, 5.0).toDouble();
-    _controller.value = Matrix4.diagonal3Values(next, next, 1);
+    final old = _controller.value.getMaxScaleOnAxis();
+    if (old <= 0) return;
+    final factor = next / old;
+    if ((factor - 1).abs() < 0.0001) return;
+    final point = focal ??
+        (context.findRenderObject() as RenderBox?)?.size.center(Offset.zero) ??
+            Offset.zero;
+    _controller.value = Matrix4.identity()
+      ..multiply(Matrix4.translationValues(point.dx, point.dy, 0))
+      ..multiply(Matrix4.diagonal3Values(factor, factor, 1))
+      ..multiply(Matrix4.translationValues(-point.dx, -point.dy, 0))
+      ..multiply(_controller.value);
     if ((next - _scale).abs() > 0.001 && mounted) {
       setState(() => _scale = next);
     }
   }
 
-  void _zoomBy(double factor) => _applyScale(_scale * factor);
+  void _zoomCenter(double factor) => _applyScaleAt(_scale * factor, null);
 
   void _handleSignal(PointerSignalEvent signal) {
     if (signal is! PointerScrollEvent) return;
-    // Zoom hanya kalau tombol Ctrl benar-benar ditekan (dilacak lewat key
-    // event). Scroll tanpa Ctrl tidak melakukan apa-apa.
     if (!_ctrlHeld || signal.scrollDelta.dy == 0) return;
-    _zoomBy(signal.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12);
+    _applyScaleAt(
+      _scale * (signal.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12),
+      signal.localPosition,
+    );
   }
 
-  Widget _pagesBuilder(BuildContext context, List<PdfPreviewPageData> pages) {
-    if (pages.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    final page = pages.first;
-    final width = page.width > 920 ? 920.0 : page.width.toDouble();
-    final height = width / page.aspectRatio;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragEnd: _handleHorizontalDrag,
-      onDoubleTap: () => _applyScale(1),
+  Widget _paper(double pageWidth, double pageHeight) {
+    return Center(
       child: Container(
-        color: const Color(0xFFD9DDE3),
-        child: InteractiveViewer(
-          transformationController: _controller,
-          minScale: 1,
-          maxScale: 5,
-          // Wheel mouse sudah ditangani sendiri (Ctrl+scroll). Nonaktifkan
-          // zoom bawaan InteractiveViewer agar scroll biasa tidak zoom.
-          scaleFactor: 1000000000,
-          panEnabled: _scale > 1,
-          onInteractionEnd: (_) {
-            final current = _controller.value.getMaxScaleOnAxis();
-            if ((current - _scale).abs() > 0.01 && mounted) {
-              setState(() => _scale = current);
-            }
-          },
-          child: Center(
-            child: Container(
-              margin: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.18),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Image(
-                image: page.image,
-                width: width,
-                height: height,
+        margin: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: _pageImage == null
+            ? SizedBox(width: pageWidth, height: pageHeight)
+            : Image(
+                image: _pageImage!,
+                width: pageWidth,
+                height: pageHeight,
                 fit: BoxFit.contain,
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -5781,6 +5818,8 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
       border: Border.all(color: colors.outlineVariant),
     );
     final labelStyle = TextStyle(fontSize: 11, color: colors.onSurface);
+    const pageWidth = 920.0;
+    final pageHeight = pageWidth * _pdfPageH / _pdfPageW;
 
     return Focus(
       focusNode: _focusNode,
@@ -5794,21 +5833,30 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
         child: RepaintBoundary(
           child: Stack(
             children: [
-              PdfPreview.builder(
-                key: ValueKey(widget.cacheKey ?? 'pdf'),
-                build: _currentBuild,
-                pages: [_pageIndex + 1],
-                initialPageFormat: PdfPageFormat.a4,
-                canChangePageFormat: false,
-                canChangeOrientation: false,
-                canDebug: false,
-                useActions: false,
-                allowPrinting: false,
-                allowSharing: false,
-                shouldRepaint: false,
-                dpi: 90,
-                pagesBuilder: _pagesBuilder,
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragEnd: _handleHorizontalDrag,
+                onDoubleTap: () => _applyScaleAt(1, null),
+                child: Container(
+                  color: const Color(0xFFD9DDE3),
+                  child: InteractiveViewer(
+                    transformationController: _controller,
+                    minScale: 1,
+                    maxScale: 5,
+                    scaleFactor: 1000000000,
+                    panEnabled: _scale > 1,
+                    onInteractionEnd: (_) {
+                      final current = _controller.value.getMaxScaleOnAxis();
+                      if ((current - _scale).abs() > 0.01 && mounted) {
+                        setState(() => _scale = current);
+                      }
+                    },
+                    child: _paper(pageWidth, pageHeight),
+                  ),
+                ),
               ),
+              if (_loading)
+                const Center(child: CircularProgressIndicator()),
               Positioned(
                 top: 12,
                 left: 0,
@@ -5820,7 +5868,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          onPressed: () => _zoomBy(1 / 1.2),
+                          onPressed: () => _zoomCenter(1 / 1.2),
                           icon: const Icon(Icons.zoom_out, size: 18),
                           tooltip: 'Perkecil',
                         ),
@@ -5834,11 +5882,11 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                             value: _scale,
                             min: 1,
                             max: 5,
-                            onChanged: _applyScale,
+                            onChanged: (v) => _applyScaleAt(v, null),
                           ),
                         ),
                         IconButton(
-                          onPressed: () => _zoomBy(1.2),
+                          onPressed: () => _zoomCenter(1.2),
                           icon: const Icon(Icons.zoom_in, size: 18),
                           tooltip: 'Perbesar',
                         ),
