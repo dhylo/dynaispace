@@ -2,6 +2,10 @@
 
 ## v0.4.0-alpha
 
+- Model preview diubah ke pola viewer PDF umum: zoom di atas (persentase + slider + tombol), navigasi di bawah (first/prev/`n/total`/next/last), swipe sebagai shortcut. Print/Bagikan naik ke header supaya kanvas bersih.
+- `PdfPreview` tidak di-remount lewat `ValueKey(pageIndex)` lagi (remount menyebabkan loading macet). Cek source `printing`: `PdfPreview.didUpdateWidget` membuat `PdfPreviewData` baru ketika referensi `build` berubah, dan `PdfPreviewCustom.didUpdateWidget` lalu me-raster. Jadi `_goToPage()` membuat closure `build` baru + menaikkan token; `pages: [n]` tetap dipakai.
+- Gambar halaman memakai `BoxFit.contain` dengan rasio dari `PdfPreviewPageData.aspectRatio` (bukan `fill`) agar tidak gepeng.
+- Warna: `Theme(data: macLightTheme())` pada preview dihapus, overlay memakai `colorScheme.surface/onSurface`, judul kartu memakai `onSurface` eksplisit — mengatasi teks putih di kartu putih saat mode gelap.
 - Preview PDF hanya meraster satu halaman: jumlah halaman dihitung dari byte PDF dengan regex `/Type\s*/Page(?!s)` (verified pada PDF hasil aplikasi & contoh), lalu `PdfPreview(pages: [_pageIndex+1])`. `ValueKey` memasukkan `pageCount` + `pageIndex` supaya `PdfPreviewCustom.didUpdateWidget` benar-benar raster ulang saat pindah halaman (dia tidak memantau perubahan `pages`). Sebelum jumlah halaman diketahui, tampilkan spinner agar tidak pernah meraster semua halaman.
 - Navigasi halaman: `GestureDetector.onHorizontalDragEnd` (swipe) + tombol `‹/›`. `InteractiveViewer.panEnabled = _scale > 1` supaya geser pada skala 1× dipakai pindah halaman, bukan pan; ganti halaman mereset zoom.
 - Bug zoom scroll: `InteractiveViewer` Flutter memang mengubah `PointerScrollEvent` mouse menjadi zoom apa pun status Ctrl (`scaleChange = exp(-dy / scaleFactor)`). `scaleFactor: 1e9` menetralkan perilaku itu tanpa memengaruhi pinch (dok Flutter: scaleFactor hanya untuk pointer scroll), sehingga hanya handler Ctrl+scroll milik kita yang zoom.

@@ -1685,7 +1685,8 @@ class PicPage extends StatelessWidget {
                     ),
                     title: Text(
                       person.name,
-                      style: const TextStyle(
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurface,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
@@ -1870,7 +1871,8 @@ class StaffPage extends StatelessWidget {
                     ),
                     title: Text(
                       person.name,
-                      style: const TextStyle(
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurface,
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                       ),
@@ -2529,7 +2531,8 @@ class _InspectionListPageState extends State<InspectionListPage> {
                           ),
                           title: Text(
                             unitName,
-                            style: const TextStyle(
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurface,
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
                             ),
@@ -4054,6 +4057,20 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
   );
 }
 
+Future<void> printPdfBytes(Uint8List bytes, String name) async {
+  await Printing.layoutPdf(
+    onLayout: (_) async => bytes,
+    name: name,
+    format: PdfPageFormat.a4,
+    dynamicLayout: false,
+  );
+}
+
+Future<void> sharePdfBytes(Uint8List bytes, String name) async {
+  final fileName = name.toLowerCase().endsWith('.pdf') ? name : '$name.pdf';
+  await Printing.sharePdf(bytes: bytes, filename: fileName);
+}
+
 Future<void> openPdf(BuildContext context, Inspection inspection) async {
   final store = StoreScope.of(context);
   final bytes = await buildPdf(inspection, store);
@@ -4736,6 +4753,17 @@ class _PdfPageState extends State<PdfPage> {
         onSelected: (value) => _navigateMacMenu(context, value),
         title: 'Preview PDF',
         actions: [
+          IconButton(
+            onPressed: () => printPdfBytes(_currentBytes, 'EVIDENCE INSPEKSI'),
+            icon: const Icon(Icons.print, size: 18),
+            tooltip: 'Print PDF',
+          ),
+          IconButton(
+            onPressed: () => sharePdfBytes(_currentBytes, 'EVIDENCE INSPEKSI'),
+            icon: const Icon(Icons.share, size: 18),
+            tooltip: 'Bagikan PDF',
+          ),
+          const SizedBox(width: 8),
           OutlinedButton.icon(
             onPressed: _saving ? null : _savePdf,
             icon: _saving
@@ -4772,13 +4800,9 @@ class _PdfPageState extends State<PdfPage> {
           ),
           const SizedBox(width: 16),
         ],
-        child: Theme(
-          data: macLightTheme(),
-          child: _ZoomablePdfPreview(
-            cacheKey: _rev,
-            build: (_) async => _currentBytes,
-            fileName: 'EVIDENCE INSPEKSI',
-          ),
+        child: _ZoomablePdfPreview(
+          cacheKey: _rev,
+          build: (_) async => _currentBytes,
         ),
       ),
     );
@@ -4938,7 +4962,10 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                         child: ListTile(
                           title: Text(
                             'EVIDENCE SLA ${ev.lokasi.toUpperCase()} ${ev.bulanLabel.toUpperCase()}',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                           subtitle: Align(
                             alignment: Alignment.centerLeft,
@@ -5580,14 +5607,9 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
 class _ZoomablePdfPreview extends StatefulWidget {
   final Future<Uint8List> Function(PdfPageFormat format) build;
-  final String fileName;
   final Object? cacheKey;
 
-  const _ZoomablePdfPreview({
-    required this.build,
-    required this.fileName,
-    this.cacheKey,
-  });
+  const _ZoomablePdfPreview({required this.build, this.cacheKey});
 
   @override
   State<_ZoomablePdfPreview> createState() => _ZoomablePdfPreviewState();
@@ -5596,15 +5618,17 @@ class _ZoomablePdfPreview extends StatefulWidget {
 class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   final _controller = TransformationController();
   final _focusNode = FocusNode();
-  late final Future<Uint8List> Function(PdfPageFormat) _buildCallback = _build;
   double _scale = 1;
   bool _ctrlHeld = false;
   int _pageIndex = 0;
   int _pageCount = 0;
+  int _buildToken = 0;
+  late Future<Uint8List> Function(PdfPageFormat) _currentBuild;
 
   @override
   void initState() {
     super.initState();
+    _currentBuild = (format) => _buildFor(format, _buildToken);
     widget.build(PdfPageFormat.a4).then((bytes) {
       final count = _countPages(bytes);
       if (count > 0 && count != _pageCount && mounted) {
@@ -5622,12 +5646,14 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
 
   // Hitung halaman dari byte PDF (objek /Type /Page, bukan /Pages).
   int _countPages(Uint8List bytes) =>
-      RegExp(r'/Type\s*/Page(?!s)').allMatches(String.fromCharCodes(bytes)).length;
+      RegExp(r'/Type\s*/Page(?!s)')
+          .allMatches(String.fromCharCodes(bytes))
+          .length;
 
-  Future<Uint8List> _build(PdfPageFormat format) async {
+  Future<Uint8List> _buildFor(PdfPageFormat format, int token) async {
     final bytes = await widget.build(format);
     final count = _countPages(bytes);
-    if (count > 0 && count != _pageCount && mounted) {
+    if (token == _buildToken && count > 0 && count != _pageCount && mounted) {
       setState(() => _pageCount = count);
     }
     return bytes;
@@ -5641,6 +5667,9 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
       _pageIndex = next;
       _controller.value = Matrix4.identity();
       _scale = 1;
+      _buildToken++;
+      // PdfPreviewCustom hanya me-raster ulang kalau referensi build berubah.
+      _currentBuild = (format) => _buildFor(format, _buildToken);
     });
   }
 
@@ -5684,23 +5713,6 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     // event). Scroll tanpa Ctrl tidak melakukan apa-apa.
     if (!_ctrlHeld || signal.scrollDelta.dy == 0) return;
     _zoomBy(signal.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12);
-  }
-
-  Future<void> _print() async {
-    await Printing.layoutPdf(
-      onLayout: widget.build,
-      name: widget.fileName,
-      format: PdfPageFormat.a4,
-      dynamicLayout: false,
-    );
-  }
-
-  Future<void> _share() async {
-    final bytes = await widget.build(PdfPageFormat.a4);
-    final name = widget.fileName.toLowerCase().endsWith('.pdf')
-        ? widget.fileName
-        : '${widget.fileName}.pdf';
-    await Printing.sharePdf(bytes: bytes, filename: name);
   }
 
   Widget _pagesBuilder(BuildContext context, List<PdfPreviewPageData> pages) {
@@ -5748,7 +5760,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                 image: page.image,
                 width: width,
                 height: height,
-                fit: BoxFit.fill,
+                fit: BoxFit.contain,
               ),
             ),
           ),
@@ -5762,6 +5774,14 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     if (_pageCount == 0) {
       return const Center(child: CircularProgressIndicator());
     }
+    final colors = Theme.of(context).colorScheme;
+    final pill = BoxDecoration(
+      color: colors.surface.withValues(alpha: 0.94),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: colors.outlineVariant),
+    );
+    final labelStyle = TextStyle(fontSize: 11, color: colors.onSurface);
+
     return Focus(
       focusNode: _focusNode,
       onKeyEvent: _handleKeyEvent,
@@ -5774,91 +5794,111 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
         child: RepaintBoundary(
           child: Stack(
             children: [
-            PdfPreview.builder(
-              key: ValueKey(
-                '${widget.cacheKey ?? 'pdf'}_${_pageCount}_$_pageIndex',
+              PdfPreview.builder(
+                key: ValueKey(widget.cacheKey ?? 'pdf'),
+                build: _currentBuild,
+                pages: [_pageIndex + 1],
+                initialPageFormat: PdfPageFormat.a4,
+                canChangePageFormat: false,
+                canChangeOrientation: false,
+                canDebug: false,
+                useActions: false,
+                allowPrinting: false,
+                allowSharing: false,
+                shouldRepaint: false,
+                dpi: 90,
+                pagesBuilder: _pagesBuilder,
               ),
-              build: _buildCallback,
-              pages: [_pageIndex + 1],
-              initialPageFormat: PdfPageFormat.a4,
-              canChangePageFormat: false,
-              canChangeOrientation: false,
-              canDebug: false,
-              useActions: false,
-              allowPrinting: false,
-              allowSharing: false,
-              shouldRepaint: false,
-              dpi: 90,
-              pagesBuilder: _pagesBuilder,
-            ),
-            Positioned(
-              right: 12,
-              bottom: 12,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      onPressed: _pageIndex > 0
-                          ? () => _goToPage(_pageIndex - 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_left, size: 18),
-                      tooltip: 'Halaman sebelumnya',
+              Positioned(
+                top: 12,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    decoration: pill,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          onPressed: () => _zoomBy(1 / 1.2),
+                          icon: const Icon(Icons.zoom_out, size: 18),
+                          tooltip: 'Perkecil',
+                        ),
+                        Text(
+                          '${(_scale * 100).round()}%',
+                          style: labelStyle,
+                        ),
+                        SizedBox(
+                          width: 220,
+                          child: Slider(
+                            value: _scale,
+                            min: 1,
+                            max: 5,
+                            onChanged: _applyScale,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => _zoomBy(1.2),
+                          icon: const Icon(Icons.zoom_in, size: 18),
+                          tooltip: 'Perbesar',
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${_pageIndex + 1} / $_pageCount',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    IconButton(
-                      onPressed: _pageIndex < _pageCount - 1
-                          ? () => _goToPage(_pageIndex + 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_right, size: 18),
-                      tooltip: 'Halaman berikutnya',
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      onPressed: () => _zoomBy(1 / 1.2),
-                      icon: const Icon(Icons.zoom_out, size: 18),
-                      tooltip: 'Perkecil',
-                    ),
-                    Text(
-                      '${(_scale * 100).round()}%',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                    IconButton(
-                      onPressed: () => _zoomBy(1.2),
-                      icon: const Icon(Icons.zoom_in, size: 18),
-                      tooltip: 'Perbesar',
-                    ),
-                    IconButton(
-                      onPressed: () => _applyScale(1),
-                      icon: const Icon(Icons.fit_screen, size: 18),
-                      tooltip: 'Reset zoom',
-                    ),
-                    IconButton(
-                      onPressed: _print,
-                      icon: const Icon(Icons.print, size: 18),
-                      tooltip: 'Print',
-                    ),
-                    IconButton(
-                      onPressed: _share,
-                      icon: const Icon(Icons.share, size: 18),
-                      tooltip: 'Bagikan',
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+              Positioned(
+                bottom: 12,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    decoration: pill,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          onPressed: _pageIndex > 0
+                              ? () => _goToPage(0)
+                              : null,
+                          icon: const Icon(Icons.first_page, size: 18),
+                          tooltip: 'Halaman pertama',
+                        ),
+                        IconButton(
+                          onPressed: _pageIndex > 0
+                              ? () => _goToPage(_pageIndex - 1)
+                              : null,
+                          icon: const Icon(Icons.chevron_left, size: 18),
+                          tooltip: 'Halaman sebelumnya',
+                        ),
+                        Text(
+                          '${_pageIndex + 1} / $_pageCount',
+                          style: labelStyle,
+                        ),
+                        IconButton(
+                          onPressed: _pageIndex < _pageCount - 1
+                              ? () => _goToPage(_pageIndex + 1)
+                              : null,
+                          icon: const Icon(Icons.chevron_right, size: 18),
+                          tooltip: 'Halaman berikutnya',
+                        ),
+                        IconButton(
+                          onPressed: _pageIndex < _pageCount - 1
+                              ? () => _goToPage(_pageCount - 1)
+                              : null,
+                          icon: const Icon(Icons.last_page, size: 18),
+                          tooltip: 'Halaman terakhir',
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -6071,6 +6111,27 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       onSelected: (value) => _navigateMacMenu(context, value),
       title: 'Preview PDF Evidence SLA',
       actions: [
+        IconButton(
+          onPressed: _pdfBytes == null
+              ? null
+              : () => printPdfBytes(
+                    _pdfBytes!,
+                    'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
+                  ),
+          icon: const Icon(Icons.print, size: 18),
+          tooltip: 'Print PDF',
+        ),
+        IconButton(
+          onPressed: _pdfBytes == null
+              ? null
+              : () => sharePdfBytes(
+                    _pdfBytes!,
+                    'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
+                  ),
+          icon: const Icon(Icons.share, size: 18),
+          tooltip: 'Bagikan PDF',
+        ),
+        const SizedBox(width: 8),
         OutlinedButton.icon(
           onPressed: (_pdfBytes != null && !_saving) ? _savePdf : null,
           icon: _saving
@@ -6086,13 +6147,8 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       ],
       body: _pdfBytes == null
           ? const Center(child: CircularProgressIndicator())
-          : Theme(
-              data: macLightTheme(),
-              child: _ZoomablePdfPreview(
-                build: (_) async => _pdfBytes!,
-                fileName:
-                    'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
-              ),
+          : _ZoomablePdfPreview(
+              build: (_) async => _pdfBytes!,
             ),
     );
   }
