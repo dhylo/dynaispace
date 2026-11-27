@@ -2,6 +2,8 @@
 
 ## v0.4.0-alpha
 
+- Tombol Print tidak lagi diam: cek `Printing.info().canPrint`; jika tidak didukung, PDF ditulis sementara lalu dibuka di aplikasi default OS dengan SnackBar. Semua jalur dibungkus try/catch.
+- Footer versi/copyright sidebar disejajarkan dengan pinggir kiri kontrol Tampilan.
 - Preview: kertas kini mengikuti gaya `PdfPreviewPage` bawaan `printing` (putih, shadow tipis, margin simetris, `AspectRatio` + `BoxFit.cover`) agar tampil seperti halaman A4 standar; raster langsung tetap dipakai.
 - Sidebar footer jadi satu baris: `v0.4.0-alpha+1 · © TAPAS` (deskripsi "Inspeksi & Monitoring" dihapus).
 - Sidebar: logo aplikasi memakai `assets/images/logo_tamesti.png`, menu **Evidence SLA Bulanan** ditambahkan setelah Inspeksi Bulanan, kontrol Tampilan dipindah ke bawah, dan versi `v0.4.0-alpha+1` ditampilkan di footer (belum ada pengecek update otomatis).

@@ -4079,13 +4079,49 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
   );
 }
 
-Future<void> printPdfBytes(Uint8List bytes, String name) async {
-  await Printing.layoutPdf(
-    onLayout: (_) async => bytes,
-    name: name,
-    format: PdfPageFormat.a4,
-    dynamicLayout: false,
-  );
+Future<void> printPdfBytes(
+  BuildContext context,
+  Uint8List bytes,
+  String name,
+) async {
+  try {
+    final info = await Printing.info();
+    if (info.canPrint) {
+      final printed = await Printing.layoutPdf(
+        onLayout: (_) async => bytes,
+        name: name,
+        format: PdfPageFormat.a4,
+        dynamicLayout: false,
+      );
+      if (!printed && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Print dibatalkan')),
+        );
+      }
+      return;
+    }
+
+    // Beberapa platform desktop tidak menyediakan dialog print. Simpan
+    // sementara lalu buka dengan aplikasi default OS agar tetap bisa print.
+    final dir = await getApplicationSupportDirectory();
+    final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final file = File(p.join(dir.path, '$safeName.pdf'));
+    await file.writeAsBytes(bytes);
+    await openFileWithOs(file.path);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Print tidak tersedia, PDF dibuka di aplikasi default'),
+        ),
+      );
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membuka PDF untuk print: $e')),
+      );
+    }
+  }
 }
 
 Future<void> sharePdfBytes(Uint8List bytes, String name) async {
@@ -4776,7 +4812,8 @@ class _PdfPageState extends State<PdfPage> {
         title: 'Preview PDF',
         actions: [
           IconButton(
-            onPressed: () => printPdfBytes(_currentBytes, 'EVIDENCE INSPEKSI'),
+            onPressed: () =>
+                printPdfBytes(context, _currentBytes, 'EVIDENCE INSPEKSI'),
             icon: const Icon(Icons.print, size: 18),
             tooltip: 'Print PDF',
           ),
@@ -6187,6 +6224,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
           onPressed: _pdfBytes == null
               ? null
               : () => printPdfBytes(
+                    context,
                     _pdfBytes!,
                     'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
                   ),

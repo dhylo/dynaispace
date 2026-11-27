@@ -204,9 +204,12 @@ class MacSidebar extends StatelessWidget {
           const Spacer(),
           _themeSwitch(context),
           const SizedBox(height: 10),
-          Text(
-            'v$_appVersion · © TAPAS',
-            style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
+          Padding(
+            padding: const EdgeInsets.only(left: 10),
+            child: Text(
+              'v$_appVersion · © TAPAS',
+              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
+            ),
           ),
         ],
       ),
