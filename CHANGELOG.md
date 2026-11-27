@@ -2,6 +2,8 @@
 
 ## v0.4.0-alpha
 
+- Preview PDF sekarang **1 halaman per layar** (lebih ringan): hanya halaman aktif yang di-raster lewat `pages: [n]`, navigasi dengan **geser kiri/kanan** atau tombol `‹ / ›` + indikator `n / total`.
+- Perbaikan bug zoom: `InteractiveViewer` bawaanFlutter selalu menjadikan wheel mouse sebagai zoom — kini `scaleFactor` dinonaktifkan sehingga scroll tanpa Ctrl tidak zoom; Ctrl+scroll, pinch, dan tombol zoom tetap berfungsi.
 - Perbaikan error saat edit Master Lokasi: kartu daftar (SLA, Inspeksi, PIC, Staff) kini `Card` bukan `Container` + `BoxDecoration`, sehingga `ListTile` punya ancestor `Material` untuk splash/background. Controller dialog Master Lokasi dan pemilih Unit kini dimiliki widget dialog itu sendiri (dispose di `dispose()`), menghilangkan `TextEditingController was used after being disposed` dan `_dependents.isEmpty`.
 - Form SLA: **Lokasi Umum** kini dropdown dari Master Lokasi (plus opsi `Lainnya...` untuk ketik manual), dengan tombol pintasan **Kelola Master Lokasi**. Lokasi lama di luar master tetap terbaca sebagai `Lainnya...`.
 - Preview PDF: perbaikan bug scroll yang tanpa sengaja zoom — status Ctrl kini dilacak eksplisit lewat key event (bukan `HardwareKeyboard`), dan direset saat fokus hilang. Tampilan halaman jadi kertas putih berbayangan di atas latar abu-abu.

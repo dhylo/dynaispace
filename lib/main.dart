@@ -5596,14 +5596,58 @@ class _ZoomablePdfPreview extends StatefulWidget {
 class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   final _controller = TransformationController();
   final _focusNode = FocusNode();
+  late final Future<Uint8List> Function(PdfPageFormat) _buildCallback = _build;
   double _scale = 1;
   bool _ctrlHeld = false;
+  int _pageIndex = 0;
+  int _pageCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.build(PdfPageFormat.a4).then((bytes) {
+      final count = _countPages(bytes);
+      if (count > 0 && count != _pageCount && mounted) {
+        setState(() => _pageCount = count);
+      }
+    }, onError: (_) {});
+  }
 
   @override
   void dispose() {
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
+  }
+
+  // Hitung halaman dari byte PDF (objek /Type /Page, bukan /Pages).
+  int _countPages(Uint8List bytes) =>
+      RegExp(r'/Type\s*/Page(?!s)').allMatches(String.fromCharCodes(bytes)).length;
+
+  Future<Uint8List> _build(PdfPageFormat format) async {
+    final bytes = await widget.build(format);
+    final count = _countPages(bytes);
+    if (count > 0 && count != _pageCount && mounted) {
+      setState(() => _pageCount = count);
+    }
+    return bytes;
+  }
+
+  void _goToPage(int index) {
+    if (_pageCount <= 0) return;
+    final next = index < 0 ? 0 : (index >= _pageCount ? _pageCount - 1 : index);
+    if (next == _pageIndex) return;
+    setState(() {
+      _pageIndex = next;
+      _controller.value = Matrix4.identity();
+      _scale = 1;
+    });
+  }
+
+  void _handleHorizontalDrag(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 200) return;
+    _goToPage(_pageIndex + (velocity < 0 ? 1 : -1));
   }
 
   void _setCtrl(bool value) {
@@ -5637,7 +5681,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   void _handleSignal(PointerSignalEvent signal) {
     if (signal is! PointerScrollEvent) return;
     // Zoom hanya kalau tombol Ctrl benar-benar ditekan (dilacak lewat key
-    // event). Scroll biasa dibiarkan menggulir daftar halaman.
+    // event). Scroll tanpa Ctrl tidak melakukan apa-apa.
     if (!_ctrlHeld || signal.scrollDelta.dy == 0) return;
     _zoomBy(signal.scrollDelta.dy < 0 ? 1.12 : 1 / 1.12);
   }
@@ -5660,28 +5704,36 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   }
 
   Widget _pagesBuilder(BuildContext context, List<PdfPreviewPageData> pages) {
-    return InteractiveViewer(
-      transformationController: _controller,
-      minScale: 1,
-      maxScale: 5,
-      onInteractionEnd: (_) {
-        final current = _controller.value.getMaxScaleOnAxis();
-        if ((current - _scale).abs() > 0.01 && mounted) {
-          setState(() => _scale = current);
-        }
-      },
+    if (pages.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final page = pages.first;
+    final width = page.width > 920 ? 920.0 : page.width.toDouble();
+    final height = width / page.aspectRatio;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: _handleHorizontalDrag,
+      onDoubleTap: () => _applyScale(1),
       child: Container(
         color: const Color(0xFFD9DDE3),
-        child: ListView.builder(
-          physics: _ctrlHeld ? const NeverScrollableScrollPhysics() : null,
-          itemCount: pages.length,
-          itemBuilder: (context, i) {
-          final page = pages[i];
-          final width = page.width > 920 ? 920.0 : page.width.toDouble();
-          final height = width / page.aspectRatio;
-          return Center(
+        child: InteractiveViewer(
+          transformationController: _controller,
+          minScale: 1,
+          maxScale: 5,
+          // Wheel mouse sudah ditangani sendiri (Ctrl+scroll). Nonaktifkan
+          // zoom bawaan InteractiveViewer agar scroll biasa tidak zoom.
+          scaleFactor: 1000000000,
+          panEnabled: _scale > 1,
+          onInteractionEnd: (_) {
+            final current = _controller.value.getMaxScaleOnAxis();
+            if ((current - _scale).abs() > 0.01 && mounted) {
+              setState(() => _scale = current);
+            }
+          },
+          child: Center(
             child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              margin: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.white,
                 boxShadow: [
@@ -5699,8 +5751,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                 fit: BoxFit.fill,
               ),
             ),
-          );
-        },
+          ),
         ),
       ),
     );
@@ -5708,6 +5759,9 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
 
   @override
   Widget build(BuildContext context) {
+    if (_pageCount == 0) {
+      return const Center(child: CircularProgressIndicator());
+    }
     return Focus(
       focusNode: _focusNode,
       onKeyEvent: _handleKeyEvent,
@@ -5721,8 +5775,11 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
           child: Stack(
             children: [
             PdfPreview.builder(
-              key: widget.cacheKey != null ? ValueKey(widget.cacheKey) : null,
-              build: widget.build,
+              key: ValueKey(
+                '${widget.cacheKey ?? 'pdf'}_${_pageCount}_$_pageIndex',
+              ),
+              build: _buildCallback,
+              pages: [_pageIndex + 1],
               initialPageFormat: PdfPageFormat.a4,
               canChangePageFormat: false,
               canChangeOrientation: false,
@@ -5745,6 +5802,25 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    IconButton(
+                      onPressed: _pageIndex > 0
+                          ? () => _goToPage(_pageIndex - 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_left, size: 18),
+                      tooltip: 'Halaman sebelumnya',
+                    ),
+                    Text(
+                      '${_pageIndex + 1} / $_pageCount',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    IconButton(
+                      onPressed: _pageIndex < _pageCount - 1
+                          ? () => _goToPage(_pageIndex + 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_right, size: 18),
+                      tooltip: 'Halaman berikutnya',
+                    ),
+                    const SizedBox(width: 4),
                     IconButton(
                       onPressed: () => _zoomBy(1 / 1.2),
                       icon: const Icon(Icons.zoom_out, size: 18),
