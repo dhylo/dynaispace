@@ -4105,57 +4105,31 @@ Future<void> printPdfBytes(
 ) async {
   try {
     final info = await Printing.info();
-    if (info.canPrint) {
-      // Pilih printer eksplisit supaya printer jaringan lokal bisa ditargetkan.
-      Printer? printer;
-      if (info.canListPrinters && context.mounted) {
-        printer = await Printing.pickPrinter(
-          context: context,
-          title: 'Pilih Printer',
-        );
-      }
-
-      if (printer != null) {
-        final printed = await Future.value(
-          Printing.directPrintPdf(
-            printer: printer,
-            onLayout: (_) async => bytes,
-            name: name,
-            format: PdfPageFormat.a4,
-            dynamicLayout: false,
-            usePrinterSettings: true,
-          ),
-        ).timeout(const Duration(seconds: 20));
-        if (!printed && context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Print dibatalkan')),
-          );
-        }
-        return;
-      }
-
-      final printed = await Printing.layoutPdf(
-        onLayout: (_) async => bytes,
-        name: name,
-        format: PdfPageFormat.a4,
-        dynamicLayout: false,
-        windowsModernDialog: true,
-      ).timeout(const Duration(seconds: 20));
-      if (!printed && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Print dibatalkan')),
-        );
-      }
+    if (!info.canPrint) {
+      if (!context.mounted) return;
+      await _openPdfForManualPrint(
+        context,
+        bytes,
+        name,
+        'Print tidak tersedia, PDF dibuka di aplikasi default',
+      );
       return;
     }
 
-    if (!context.mounted) return;
-    await _openPdfForManualPrint(
-      context,
-      bytes,
-      name,
-      'Print tidak tersedia, PDF dibuka di aplikasi default',
-    );
+    // Dialog print Windows modern menyerahkan pemilihan printer jaringan ke
+    // spooler. Jalur directPrintPdf/CreateDC terbukti bisa menggantung.
+    final printed = await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: name,
+      format: PdfPageFormat.a4,
+      dynamicLayout: false,
+      windowsModernDialog: true,
+    ).timeout(const Duration(seconds: 30));
+    if (!printed && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Print dibatalkan')),
+      );
+    }
   } on TimeoutException {
     if (!context.mounted) return;
     await _openPdfForManualPrint(
