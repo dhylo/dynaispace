@@ -2,6 +2,7 @@
 
 ## v0.4.0-alpha
 
+- Print ke printer jaringan lokal: tersedia dialog pilih printer lalu cetak langsung (`directPrintPdf`, `usePrinterSettings: true`). Job print dibatasi 20 detik; kalau menggantung/gagal, muncul pesan dan PDF dibuka di aplikasi default OS.
 - Tombol Print tidak lagi diam: cek `Printing.info().canPrint`; jika tidak didukung, PDF ditulis sementara lalu dibuka di aplikasi default OS dengan SnackBar. Semua jalur dibungkus try/catch.
 - Footer versi/copyright sidebar disejajarkan dengan pinggir kiri kontrol Tampilan.
 - Preview: kertas kini mengikuti gaya `PdfPreviewPage` bawaan `printing` (putih, shadow tipis, margin simetris, `AspectRatio` + `BoxFit.cover`) agar tampil seperti halaman A4 standar; raster langsung tetap dipakai.

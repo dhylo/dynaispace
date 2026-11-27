@@ -2,6 +2,7 @@
 
 ## v0.4.0-alpha
 
+- Printer jaringan: `Printing.layoutPdf` (dialog sistem) bisa menggantung tanpa error. Gunakan `Printing.pickPrinter()` bila `canListPrinters`, lalu `Printing.directPrintPdf(printer:..., usePrinterSettings: true)` agar target printer eksplisit. Semua job dibungkus `.timeout(20s)`; `TimeoutException` → fallback `_openPdfForManualPrint` (simpan sementara + `openFileWithOs` + SnackBar). `directPrintPdf` mengembalikan `FutureOr<bool>`, dibungkus `Future.value(...)` agar bisa di-timeout.
 - Print: `Printing.layoutPdf` bisa tidak merespons di desktop. `printPdfBytes` sekarang mengecek `Printing.info().canPrint`; fallback menyimpan byte ke folder support lalu `openFileWithOs` dan SnackBar, dengan try/catch di semua jalur agar selalu ada umpan balik. `context` diteruskan dari preview Inspeksi & SLA.
 - Footer sidebar diberi padding kiri 10 agar sejajar dengan kotak toggle Tampilan.
 - Tampilan kertas preview mereplikasi `PdfPreviewPage` dari `printing` (bukan import private `src`): Container putih + `BoxShadow(offset(0,3), blurRadius 5)`, margin L/R ~20, atas 8, bawah 12, `AspectRatio` dari raster, `Image(fit: BoxFit.cover)`. Raster langsung tetap dipakai untuk kontrol penuh atas urutan & loading.

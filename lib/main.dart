@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -4079,6 +4080,24 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
   );
 }
 
+Future<void> _openPdfForManualPrint(
+  BuildContext context,
+  Uint8List bytes,
+  String name,
+  String message,
+) async {
+  final dir = await getApplicationSupportDirectory();
+  final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+  final file = File(p.join(dir.path, '$safeName.pdf'));
+  await file.writeAsBytes(bytes);
+  await openFileWithOs(file.path);
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+}
+
 Future<void> printPdfBytes(
   BuildContext context,
   Uint8List bytes,
@@ -4087,12 +4106,41 @@ Future<void> printPdfBytes(
   try {
     final info = await Printing.info();
     if (info.canPrint) {
+      // Pilih printer eksplisit supaya printer jaringan lokal bisa ditargetkan.
+      Printer? printer;
+      if (info.canListPrinters && context.mounted) {
+        printer = await Printing.pickPrinter(
+          context: context,
+          title: 'Pilih Printer',
+        );
+      }
+
+      if (printer != null) {
+        final printed = await Future.value(
+          Printing.directPrintPdf(
+            printer: printer,
+            onLayout: (_) async => bytes,
+            name: name,
+            format: PdfPageFormat.a4,
+            dynamicLayout: false,
+            usePrinterSettings: true,
+          ),
+        ).timeout(const Duration(seconds: 20));
+        if (!printed && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Print dibatalkan')),
+          );
+        }
+        return;
+      }
+
       final printed = await Printing.layoutPdf(
         onLayout: (_) async => bytes,
         name: name,
         format: PdfPageFormat.a4,
         dynamicLayout: false,
-      );
+        windowsModernDialog: true,
+      ).timeout(const Duration(seconds: 20));
       if (!printed && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Print dibatalkan')),
@@ -4101,24 +4149,25 @@ Future<void> printPdfBytes(
       return;
     }
 
-    // Beberapa platform desktop tidak menyediakan dialog print. Simpan
-    // sementara lalu buka dengan aplikasi default OS agar tetap bisa print.
-    final dir = await getApplicationSupportDirectory();
-    final safeName = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-    final file = File(p.join(dir.path, '$safeName.pdf'));
-    await file.writeAsBytes(bytes);
-    await openFileWithOs(file.path);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Print tidak tersedia, PDF dibuka di aplikasi default'),
-        ),
-      );
-    }
+    if (!context.mounted) return;
+    await _openPdfForManualPrint(
+      context,
+      bytes,
+      name,
+      'Print tidak tersedia, PDF dibuka di aplikasi default',
+    );
+  } on TimeoutException {
+    if (!context.mounted) return;
+    await _openPdfForManualPrint(
+      context,
+      bytes,
+      name,
+      'Print tidak merespon, PDF dibuka di aplikasi default',
+    );
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal membuka PDF untuk print: $e')),
+        SnackBar(content: Text('Gagal mencetak: $e')),
       );
     }
   }
