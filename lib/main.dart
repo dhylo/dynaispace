@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -4098,53 +4097,20 @@ Future<void> _openPdfForManualPrint(
   }
 }
 
+// Print sengaja tidak memakai plugin `printing`: printer jaringan kantor bisa
+// menggantung di CreateDC/StartDoc. PDF dibuka di viewer OS yang menangani
+// printer jaringan lewat spooler Windows.
 Future<void> printPdfBytes(
   BuildContext context,
   Uint8List bytes,
   String name,
 ) async {
-  try {
-    final info = await Printing.info();
-    if (!info.canPrint) {
-      if (!context.mounted) return;
-      await _openPdfForManualPrint(
-        context,
-        bytes,
-        name,
-        'Print tidak tersedia, PDF dibuka di aplikasi default',
-      );
-      return;
-    }
-
-    // Dialog print Windows modern menyerahkan pemilihan printer jaringan ke
-    // spooler. Jalur directPrintPdf/CreateDC terbukti bisa menggantung.
-    final printed = await Printing.layoutPdf(
-      onLayout: (_) async => bytes,
-      name: name,
-      format: PdfPageFormat.a4,
-      dynamicLayout: false,
-      windowsModernDialog: true,
-    ).timeout(const Duration(seconds: 30));
-    if (!printed && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Print dibatalkan')),
-      );
-    }
-  } on TimeoutException {
-    if (!context.mounted) return;
-    await _openPdfForManualPrint(
-      context,
-      bytes,
-      name,
-      'Print tidak merespon, PDF dibuka di aplikasi default',
-    );
-  } catch (e) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mencetak: $e')),
-      );
-    }
-  }
+  await _openPdfForManualPrint(
+    context,
+    bytes,
+    name,
+    'PDF dibuka di aplikasi default untuk dicetak',
+  );
 }
 
 Future<void> sharePdfBytes(Uint8List bytes, String name) async {
@@ -5228,15 +5194,46 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   Future<void> _save() async {
     if (_saving) return;
+    final finalized = await showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Simpan Evidence SLA'),
+        content: const Text('Simpan laporan ini sebagai apa?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, null),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Draft'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Selesai'),
+          ),
+        ],
+      ),
+    );
+    if (finalized == null) return;
+    await _saveWithStatus(finalized);
+  }
+
+  Future<void> _saveDraftDirect() async {
+    if (_saving) return;
+    await _saveWithStatus(false);
+  }
+
+  Future<void> _saveWithStatus(bool finalized) async {
     setState(() => _saving = true);
     try {
-      await _saveInner();
+      await _saveInner(finalize: finalized);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  Future<void> _saveInner() async {
+  Future<void> _saveInner({required bool finalize}) async {
     if (_locController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Lokasi diperlukan')),
@@ -5244,6 +5241,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
       return;
     }
     _evidence.lokasi = _locController.text.trim();
+    _evidence.isFinalized = finalize;
     final store = StoreScope.of(context);
     if (!store.slaEvidences.any((e) => e.id == _evidence.id)) {
       store.slaEvidences.add(_evidence);
@@ -5551,7 +5549,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
           if (action == 1) {
             Navigator.of(context).pop();
           } else if (action == 2) {
-            await _save();
+            await _saveDraftDirect();
           }
         },
         child: CallbackShortcuts(

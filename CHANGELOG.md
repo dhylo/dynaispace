@@ -2,15 +2,15 @@
 
 ## v0.4.0-alpha
 
-- Print ke printer jaringan lokal: pakai dialog print Windows modern (`windowsModernDialog: true`) tanpa `pickPrinter`/`directPrintPdf`, karena jalur langsung memanggil `CreateDC` dan bisa menggantung. Job dibatasi 30 detik; kalau tidak merespon/gagal, PDF dibuka di aplikasi default OS.
-- Tombol Print tidak lagi diam: cek `Printing.info().canPrint`; jika tidak didukung, PDF ditulis sementara lalu dibuka di aplikasi default OS dengan SnackBar. Semua jalur dibungkus try/catch.
+- Tombol Print sekarang menyimpan PDF sementara lalu membukanya di aplikasi default OS — printer jaringan kantor ditangani viewer Windows, bukan plugin `printing` yang menggantung di `CreateDC`/`StartDoc`.
+- Form SLA: tombol Simpan menawarkan pilihan **Draft** atau **Selesai**; status `isFinalized` kini benar-benar tersimpan dan tampil di daftar. "Simpan draft pekerjaan" saat keluar tetap memaksa Draft.
 - Footer versi/copyright sidebar disejajarkan dengan pinggir kiri kontrol Tampilan.
 - Preview: kertas kini mengikuti gaya `PdfPreviewPage` bawaan `printing` (putih, shadow tipis, margin simetris, `AspectRatio` + `BoxFit.cover`) agar tampil seperti halaman A4 standar; raster langsung tetap dipakai.
 - Sidebar footer jadi satu baris: `v0.4.0-alpha+1 · © TAPAS` (deskripsi "Inspeksi & Monitoring" dihapus).
 - Sidebar: logo aplikasi memakai `assets/images/logo_tamesti.png`, menu **Evidence SLA Bulanan** ditambahkan setelah Inspeksi Bulanan, kontrol Tampilan dipindah ke bawah, dan versi `v0.4.0-alpha+1` ditampilkan di footer (belum ada pengecek update otomatis).
 - Ikon Windows (`app_icon.ico`) dan Android (`mipmap-*/ic_launcher.png`) digenerate ulang dari `logo_tamesti.png`.
 - Preview: label "A4" dihapus; rasio kertas tetap dari hasil raster.
-- Perbaikan urutan halaman preview (SLA & Inspeksi): `Printing.raster` memakai indeks 0-based, jadi halaman 1 tidak lagi hilang/terlewat. Jumlah halaman dihitung dengan dedup nomor objek PDF agar PDF bertanda tangan tidak kehitung lebih banyak. DPI preview naik ke 120; ukuran kertas diambil dari hasil raster dengan label A4.
+- Perbaikan urutan halaman preview (SLA & Inspeksi): `Printing.raster` memakai indeks 0-based, jadi halaman 1 tidak lagi hilang/terlewat. Jumlah halaman dihitung dengan dedup nomor objek PDF agar PDF bertanda tangan tidak kehitung lebih banyak. DPI preview naik ke 120; ukuran kertas diambil dari hasil raster.
 - Mode Tampilan **Sistem**: warna kartu kini mengikuti `MediaQuery.platformBrightness` (bukan `Theme.of(context).brightness`), sehingga tidak terbalik lagi.
 - Preview PDF tidak lagi memakai `PdfPreview`: halaman di-raster langsung lewat `Printing.raster(pages:[n], dpi:90)` → PNG. Urutan halaman pasti, tidak ada loading macet, dan pindah halaman membatalkan raster lama lewat token.
 - Zoom wheel/Ctrl+scroll & pinch sekarangmembersihkan focal point (kursor/jari); tombol `+/−` dan slider zoom dari tengah kertas.

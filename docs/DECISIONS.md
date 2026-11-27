@@ -2,8 +2,8 @@
 
 ## v0.4.0-alpha
 
-- Printer jaringan: `Printing.pickPrinter()` + `directPrintPdf()` ternyata tetap macet setelah user memilih printer — dari kode native Windows, jalur langsung memanggil `CreateDC`/`DeviceCapabilities` ke printer jaringan yang bisa memblokir. Jalur itu dihapus. Sekarang hanya `Printing.layoutPdf(windowsModernDialog: true)` yang menyerahkan pemilihan printer ke dialog/sploler Windows. Timeout dinaikkan ke 30 detik; `TimeoutException` → `_openPdfForManualPrint` (simpan sementara + `openFileWithOs` + SnackBar).
-- Print: `Printing.layoutPdf` bisa tidak merespons di desktop. `printPdfBytes` sekarang mengecek `Printing.info().canPrint`; fallback menyimpan byte ke folder support lalu `openFileWithOs` dan SnackBar, dengan try/catch di semua jalur agar selalu ada umpan balik. `context` diteruskan dari preview Inspeksi & SLA.
+- Print tidak lagi memakai `Printing.layoutPdf`/`directPrintPdf` sama sekali: printer USB lokal jalan tapi printer jaringan kantor menggantung di native `CreateDC`/`StartDoc` (timeout pun tidak menyelamatkan native call). `printPdfBytes` sekarang hanya `_openPdfForManualPrint`: tulis byte ke file sementara + `openFileWithOs` + SnackBar. Printer jaringan sepenuhnya ditangani viewer Windows.
+- Status SLA: form SLA dulu tidak pernah menyetel `isFinalized`, sehingga daftar selalu "Draft". Tombol Simpan kini menampilkan dialog Draft/Selesai; `_saveInner({required bool finalize})` menyetel field sebelum `saveAll()`. Jalur "Simpan draft pekerjaan" pada dialog keluar memanggil `_saveDraftDirect()` agar tidak memunculkan dialog pilihan.
 - Footer sidebar diberi padding kiri 10 agar sejajar dengan kotak toggle Tampilan.
 - Tampilan kertas preview mereplikasi `PdfPreviewPage` dari `printing` (bukan import private `src`): Container putih + `BoxShadow(offset(0,3), blurRadius 5)`, margin L/R ~20, atas 8, bawah 12, `AspectRatio` dari raster, `Image(fit: BoxFit.cover)`. Raster langsung tetap dipakai untuk kontrol penuh atas urutan & loading.
 - Footer sidebar hanya satu baris `v{version} · © TAPAS`; deskripsi halaman tidak ditaruh di sidebar karena tiap halaman sudah punya judul/deskripsi sendiri.
