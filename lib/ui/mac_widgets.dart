@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'mac_tokens.dart';
-
-// Samakan dengan `version` di pubspec.yaml.
-const _appVersion = '0.4.0-alpha+1';
+import '../version.dart';
 
 class MacThemeScope extends InheritedWidget {
   final ThemeMode mode;
@@ -207,7 +205,7 @@ class MacSidebar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 10),
             child: Text(
-              'v$_appVersion · © TAPAS',
+              'v$appVersion · © TAPAS',
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
             ),
           ),

@@ -2,6 +2,8 @@
 
 ## v0.4.0-alpha
 
+- Build Windows: konfigurasi MSIX (`CN=TAPAS`, identitas `com.tapas.laporankegiatan`) via `dart run msix:create`. Auto-check update saat startup dari GitHub Releases `dhylo/tapas-release`, dialog Unduh/Nanti untuk file `.msix`; offline diabaikan.
+- Seed Master Lokasi/Unit: tombol **Isi Data Master** kini juga menambah 8 lokasi gabungan `UP3 ... & ULP TERSEBAR` (selain 8 lokasi dasar & 61 unit) untuk dropdown Lokasi Umum SLA. Tetap manual, tanpa auto-seed, penyimpanan SharedPreferences.
 - Tombol Print sekarang menyimpan PDF sementara lalu membukanya di aplikasi default OS — printer jaringan kantor ditangani viewer Windows, bukan plugin `printing` yang menggantung di `CreateDC`/`StartDoc`.
 - Form SLA: tombol Simpan menawarkan pilihan **Draft** atau **Selesai**; status `isFinalized` kini benar-benar tersimpan dan tampil di daftar. "Simpan draft pekerjaan" saat keluar tetap memaksa Draft.
 - Footer versi/copyright sidebar disejajarkan dengan pinggir kiri kontrol Tampilan.

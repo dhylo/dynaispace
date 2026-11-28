@@ -25,11 +25,14 @@ dependencies:
   path: ^1.9.1
   path_provider: ^2.1.6
   pointycastle: ^4.0.0
+  http: ^1.2.2
+  url_launcher: ^6.3.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  msix: ^3.18.0
 
 flutter:
   uses-material-design: true
@@ -48,3 +51,15 @@ flutter:
 
   assets:
     - assets/images/logo_tamesti.png
+
+msix_config:
+  display_name: Laporan Kegiatan
+  publisher_display_name: TAPAS
+  identity_name: com.tapas.laporankegiatan
+  msix_version: 0.4.0.0
+  publisher: CN=TAPAS
+  logo_path: assets/images/logo_tamesti.png
+  capabilities: internetClient
+  sign_msix: false
+  architecture: x64
+

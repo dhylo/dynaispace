@@ -26,6 +26,7 @@ import 'ui/mac_theme.dart';
 import 'ui/mac_tokens.dart';
 import 'ui/mac_widgets.dart';
 import 'signing.dart';
+import 'update_service.dart';
 
 
 const navy = Color(0xFF12345B);
@@ -217,12 +218,19 @@ class _MacScrollBehavior extends MaterialScrollBehavior {
   }
 }
 
+bool _updateCheckStarted = false;
+
 class App extends StatelessWidget {
   final AppStore store;
   const App({super.key, required this.store});
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_updateCheckStarted) return;
+      _updateCheckStarted = true;
+      checkForUpdate(context);
+    });
     return AnimatedBuilder(
       animation: store,
       builder: (context, _) => MacThemeScope(
@@ -1288,14 +1296,18 @@ class _LocationDialogState extends State<_LocationDialog> {
 Future<void> seedUnits(BuildContext context) async {
   final store = StoreScope.of(context);
   final added = <String>{};
+  final baseLocations = <String>{};
+  var changed = false;
   final stamp = DateTime.now().microsecondsSinceEpoch.toString();
   for (final row in _seedUnitData) {
     if (row.length < 2) continue;
     final name = row[0];
     final locationName = row[1];
+    baseLocations.add(locationName);
     final locationId = _locationId(locationName);
     if (!store.locations.any((item) => item.id == locationId)) {
       store.locations.add(Location(id: locationId, name: locationName));
+      changed = true;
     }
     if (!store.units.any((u) => u.name == name && u.locationId == locationId)) {
       store.units.add(
@@ -1306,9 +1318,21 @@ Future<void> seedUnits(BuildContext context) async {
         ),
       );
       added.add(name);
+      changed = true;
     }
   }
-  if (added.isNotEmpty) {
+
+  // Lokasi gabungan dipakai dropdown Lokasi Umum SLA.
+  for (final base in baseLocations) {
+    final combined = '$base & ULP TERSEBAR';
+    final id = _locationId(combined);
+    if (!store.locations.any((item) => item.id == id)) {
+      store.locations.add(Location(id: id, name: combined));
+      changed = true;
+    }
+  }
+
+  if (changed) {
     await store.saveAll();
   }
   if (context.mounted) {
@@ -1316,7 +1340,7 @@ Future<void> seedUnits(BuildContext context) async {
       SnackBar(
         content: Text(
           added.isEmpty
-              ? 'Semua unit master sudah ada.'
+              ? (changed ? 'Lokasi baru disisipkan.' : 'Semua unit master sudah ada.')
               : '${added.length} unit baru disisipkan.',
         ),
       ),
