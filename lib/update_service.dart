@@ -19,8 +19,8 @@ int _versionNumber(String value) {
 }
 
 Future<void> checkForUpdate(BuildContext context) async {
-  // Update checker hanya dipakai build Windows (MSIX).
-  if (!Platform.isWindows) return;
+  // Update checker dipakai build Windows (MSIX) dan Android (APK).
+  if (!Platform.isWindows && !Platform.isAndroid) return;
 
   try {
     final response = await http
@@ -40,11 +40,12 @@ Future<void> checkForUpdate(BuildContext context) async {
     final tag = decoded['tag_name']?.toString() ?? '';
     if (_versionNumber(tag) <= _versionNumber(appVersion)) return;
 
+    final expectedExt = Platform.isAndroid ? '.apk' : '.msix';
     String? downloadUrl;
     for (final asset in (decoded['assets'] as List<dynamic>? ?? [])) {
       if (asset is! Map<String, dynamic>) continue;
       final name = asset['name']?.toString() ?? '';
-      if (name.toLowerCase().endsWith('.msix')) {
+      if (name.toLowerCase().endsWith(expectedExt)) {
         downloadUrl = asset['browser_download_url']?.toString();
         break;
       }

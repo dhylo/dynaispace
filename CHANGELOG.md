@@ -2,6 +2,7 @@
 
 ## v0.4.0-alpha
 
+- Penandatanganan: MSIX self-signed (`CN=TAPAS`) lewat `msix`; Android release APK ditandatangani keystore baru (`upload-keystore.jks`, kredensial di `android/key.properties` yang di-gitignore). Update checker kini aktif di Windows (.msix) dan Android (.apk).
 - Build Windows: konfigurasi MSIX (`CN=TAPAS`, identitas `com.tapas.laporankegiatan`) via `dart run msix:create`. Auto-check update saat startup dari GitHub Releases `dhylo/tapas-release`, dialog Unduh/Nanti untuk file `.msix`; offline diabaikan.
 - Seed Master Lokasi/Unit: tombol **Isi Data Master** kini juga menambah 8 lokasi gabungan `UP3 ... & ULP TERSEBAR` (selain 8 lokasi dasar & 61 unit) untuk dropdown Lokasi Umum SLA. Tetap manual, tanpa auto-seed, penyimpanan SharedPreferences.
 - Tombol Print sekarang menyimpan PDF sementara lalu membukanya di aplikasi default OS — printer jaringan kantor ditangani viewer Windows, bukan plugin `printing` yang menggantung di `CreateDC`/`StartDoc`.

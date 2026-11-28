@@ -2,6 +2,8 @@
 
 ## v0.4.0-alpha
 
+- Penandatanganan rilis: MSIX memakai sertifikat self-signed bawaan `msix` (`sign_msix: true`, publisher `CN=TAPAS`); sertifikat `.cer` ikut di-release agar user bisa trust. Android memakai keystore release baru (`android/app/upload-keystore.jks`, alias `upload`) dengan kredensial di `android/key.properties` (gitignore); `build.gradle.kts` memuatnya lewat `Properties`. `storeFile` memakai forward slash karena `Properties.load` menginterpretasi backslash sebagai escape.
+- `checkForUpdate` tidak lagi dibatasi Windows: Android mengambil aset `.apk`, Windows `.msix` dari Release yang sama.
 - Master Lokasi/Unit tetap di SharedPreferences (61 unit/8 lokasi terlalu kecil untuk SQLite). `seedUnits()` dipicu manual lewat tombol **Isi Data Master**, dan kini menyisipkan 8 lokasi gabungan `UP3 ... & ULP TERSEBAR` di samping 8 lokasi dasar agar dropdown Lokasi Umum SLA langsung terisi. `changed` terpisah dari `added` supaya penambahan lokasi saja tetap tersimpan.
 - Print tidak lagi memakai `Printing.layoutPdf`/`directPrintPdf` sama sekali: printer USB lokal jalan tapi printer jaringan kantor menggantung di native `CreateDC`/`StartDoc` (timeout pun tidak menyelamatkan native call). `printPdfBytes` sekarang hanya `_openPdfForManualPrint`: tulis byte ke file sementara + `openFileWithOs` + SnackBar. Printer jaringan sepenuhnya ditangani viewer Windows.
 - Status SLA: form SLA dulu tidak pernah menyetel `isFinalized`, sehingga daftar selalu "Draft". Tombol Simpan kini menampilkan dialog Draft/Selesai; `_saveInner({required bool finalize})` menyetel field sebelum `saveAll()`. Jalur "Simpan draft pekerjaan" pada dialog keluar memanggil `_saveDraftDirect()` agar tidak memunculkan dialog pilihan.
