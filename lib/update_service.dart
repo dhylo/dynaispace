@@ -18,9 +18,13 @@ int _versionNumber(String value) {
       int.parse(match.group(3)!);
 }
 
-Future<void> checkForUpdate(BuildContext context) async {
+bool _updateChecked = false;
+
+Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
   // Update checker dipakai build Windows (MSIX) dan Android (APK).
   if (!Platform.isWindows && !Platform.isAndroid) return;
+  if (_updateChecked && !force) return;
+  _updateChecked = true;
 
   try {
     final response = await http
@@ -90,7 +94,8 @@ Future<void> checkForUpdate(BuildContext context) async {
         ],
       ),
     );
-  } catch (_) {
-    // Offline / GitHub tidak merespon → diam, jangan ganggu user.
+  } catch (e) {
+    // Offline / GitHub tidak merespon → diam untuk user, tapi tercatat di log.
+    debugPrint('Update check failed: $e');
   }
 }

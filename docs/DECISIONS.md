@@ -1,5 +1,9 @@
 # DECISIONS
 
+## v0.5.1-alpha
+
+- Update checker tidak bisa dipanggil dari `App.build` karena `context`-nya berada di atas `MaterialApp`/`Navigator`, sehingga `showDialog` gagal dan error-nya tertelan `catch`. Sekarang dipanggil dari `HomePage.initState` (context sudah di dalam Navigator) dengan penanda sekali per sesi di `update_service.dart`. Tombol manual **Cek Update** di sidebar memakai `force: true`; kegagalan jaringan tetap silent dengan `debugPrint`.
+
 ## v0.5.0-alpha
 
 - Rilis berikutnya memakai tag `v0.5.0`; versi lokal (`pubspec`, `lib/version.dart`, `msix_version`) disamakan `0.5.0-alpha+1` / `0.5.0.0` agar update checker mendeteksi pembaharuan.

@@ -218,19 +218,12 @@ class _MacScrollBehavior extends MaterialScrollBehavior {
   }
 }
 
-bool _updateCheckStarted = false;
-
 class App extends StatelessWidget {
   final AppStore store;
   const App({super.key, required this.store});
 
   @override
   Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_updateCheckStarted) return;
-      _updateCheckStarted = true;
-      checkForUpdate(context);
-    });
     return AnimatedBuilder(
       animation: store,
       builder: (context, _) => MacThemeScope(
@@ -893,8 +886,21 @@ class AppStore extends ChangeNotifier {
   }
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) checkForUpdate(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

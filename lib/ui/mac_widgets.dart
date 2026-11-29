@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'mac_tokens.dart';
+import '../update_service.dart';
 import '../version.dart';
 
 class MacThemeScope extends InheritedWidget {
@@ -201,7 +202,16 @@ class MacSidebar extends StatelessWidget {
           _item(context, 'Verifikasi Dokumen', Icons.verified_user_outlined),
           const Spacer(),
           _themeSwitch(context),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 10),
+            child: TextButton.icon(
+              onPressed: () => checkForUpdate(context, force: true),
+              icon: const Icon(Icons.system_update, size: 14),
+              label: const Text('Cek Update', style: TextStyle(fontSize: 11)),
+            ),
+          ),
+          const SizedBox(height: 4),
           Padding(
             padding: const EdgeInsets.only(left: 10),
             child: Text(

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.1-alpha
+
+- Perbaikan notifikasi update: pengecekan dipindah dari `App.build` ke `HomePage` agar `showDialog` punya `Navigator`. Tombol **Cek Update** ditambahkan di sidebar; kegagalan request tetap diam di UI tetapi dicatat di log.
+
 ## v0.5.0-alpha
 
 - Bump versi aplikasi ke `0.5.0-alpha+1` (MSIX `0.5.0.0`) dan rilis GitHub `v0.5.0` dengan aset MSIX + sertifikat + APK. Update checker akan menampilkan dialog unduh bagi pengguna versi lama.
