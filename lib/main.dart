@@ -3291,6 +3291,113 @@ class _DocumentationPageState extends State<DocumentationPage> {
     return false;
   }
 
+  Widget _buildInspectionPhotoTile(int index, {bool highlighted = false}) {
+    final colors = Theme.of(context).colorScheme;
+    final buttonStyle = IconButton.styleFrom(
+      backgroundColor: Colors.white,
+      minimumSize: const Size(24, 24),
+      padding: EdgeInsets.zero,
+    );
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(MacMetrics.cardRadius),
+        border: Border.all(
+          color: highlighted ? colors.primary : colors.outlineVariant,
+          width: highlighted ? 2 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          FutureBuilder<Uint8List>(
+            future: ImageStorage.loadImage(images[index]),
+            builder: (context, snapshot) {
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              return Image.memory(snapshot.data!, fit: BoxFit.cover);
+            },
+          ),
+          Positioned(
+            left: 4,
+            top: 4,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  style: buttonStyle,
+                  onPressed: () => _rotatePhoto(index, -90),
+                  icon: const Icon(Icons.rotate_left, size: 14),
+                  tooltip: 'Putar kiri',
+                ),
+                const SizedBox(width: 2),
+                IconButton(
+                  style: buttonStyle,
+                  onPressed: () => _rotatePhoto(index, 90),
+                  icon: const Icon(Icons.rotate_right, size: 14),
+                  tooltip: 'Putar kanan',
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 4,
+            top: 4,
+            child: IconButton(
+              style: buttonStyle,
+              onPressed: () async {
+                final removed = images.removeAt(index);
+                await deletePhotoHashIfUnused(
+                  StoreScope.of(context),
+                  removed,
+                  keep: images.toSet(),
+                );
+                await _updateCompositeForSave();
+              },
+              icon: const Icon(
+                Icons.close,
+                color: MacColors.danger,
+                size: 14,
+              ),
+              tooltip: 'Hapus foto',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _rotatePhoto(int index, int degrees) async {
+    final oldHash = images[index];
+    final newHash = await rotatePhotoHash(oldHash, degrees);
+    if (newHash == oldHash || !mounted) return;
+    setState(() => images[index] = newHash);
+    await deletePhotoHashIfUnused(
+      StoreScope.of(context),
+      oldHash,
+      keep: images.toSet(),
+    );
+    await _updateCompositeForSave();
+  }
+
+  Future<void> _movePhoto(int from, int to) async {
+    if (from == to || from < 0 || from >= images.length) return;
+    setState(() {
+      final item = images.removeAt(from);
+      final target = (to > from ? to - 1 : to).clamp(0, images.length);
+      images.insert(target, item);
+    });
+    await _updateCompositeForSave();
+  }
+
   Future<void> _updateCompositeForSave() async {
     // Migrate any base64 in images to files (hash-based filenames)
     final migrated = <String>[];
@@ -3556,69 +3663,40 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                 ),
                             itemCount: images.length,
                             itemBuilder: (context, index) {
-                              return Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(
-                                    MacMetrics.cardRadius,
-                                  ),
-                                  border: Border.all(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outlineVariant,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: 0.05,
-                                      ),
-                                      blurRadius: 4,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    FutureBuilder<Uint8List>(
+                              return LongPressDraggable<int>(
+                                data: index,
+                                feedback: SizedBox(
+                                  width: 200,
+                                  height: 140,
+                                  child: Opacity(
+                                    opacity: 0.85,
+                                    child: FutureBuilder<Uint8List>(
                                       future: ImageStorage.loadImage(
                                         images[index],
                                       ),
-                                      builder: (context, snapshot) {
-                                        if (!snapshot.hasData) {
-                                          return const Center(
-                                            child: CircularProgressIndicator(),
-                                          );
-                                        }
-                                        return Image.memory(
-                                          snapshot.data!,
-                                          fit: BoxFit.cover,
-                                        );
-                                      },
+                                      builder: (context, snapshot) => snapshot.hasData
+                                          ? Image.memory(
+                                              snapshot.data!,
+                                              fit: BoxFit.cover,
+                                            )
+                                          : const Center(
+                                              child: Icon(Icons.image),
+                                            ),
                                     ),
-                                    Positioned(
-                                      right: 4,
-                                      top: 4,
-                                      child: IconButton(
-                                        style: IconButton.styleFrom(
-                                          backgroundColor: Colors.white,
-                                          minimumSize: const Size(24, 24),
-                                          padding: EdgeInsets.zero,
-                                        ),
-                                        onPressed: () async {
-                                          setState(
-                                            () => images.removeAt(index),
-                                          );
-                                          await _updateCompositeForSave();
-                                        },
-                                        icon: const Icon(
-                                          Icons.close,
-                                          color: MacColors.danger,
-                                          size: 14,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                  ),
+                                ),
+                                childWhenDragging: Opacity(
+                                  opacity: 0.3,
+                                  child: _buildInspectionPhotoTile(index),
+                                ),
+                                child: DragTarget<int>(
+                                  onAcceptWithDetails: (details) =>
+                                      _movePhoto(details.data, index),
+                                  builder: (context, candidate, rejected) =>
+                                      _buildInspectionPhotoTile(
+                                    index,
+                                    highlighted: candidate.isNotEmpty,
+                                  ),
                                 ),
                               );
                             },
@@ -3915,6 +3993,37 @@ class ImageStorage {
     _remember(input, result);
     return result;
   }
+
+  static Future<void> deleteImage(String hash) async {
+    _cache.remove(hash);
+    final file = await _localFile('$hash.png');
+    if (await file.exists()) await file.delete();
+  }
+}
+
+// Putar foto 90° dan simpan sebagai byte PNG baru (lossless).
+Future<String> rotatePhotoHash(String hash, int degrees) async {
+  final bytes = await ImageStorage.loadImage(hash);
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return hash;
+  final rotated = img.copyRotate(decoded, angle: degrees);
+  return ImageStorage.saveImage(base64Encode(img.encodePng(rotated)));
+}
+
+// Hapus hash lama hanya jika tidak dipakai di data tersimpan/form lain.
+Future<void> deletePhotoHashIfUnused(
+  AppStore store,
+  String hash, {
+  Set<String> keep = const {},
+}) async {
+  if (keep.contains(hash)) return;
+  final used = store.inspections.any(
+        (item) => item.images.contains(hash) || item.compositeImage == hash,
+      ) ||
+      store.slaEvidences.any(
+        (item) => item.points.any((point) => point.fotos.contains(hash)),
+      );
+  if (!used) await ImageStorage.deleteImage(hash);
 }
 
 Future<String> combineImagesToGrid(List<String> base64OrPathList) async {
@@ -5381,12 +5490,15 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                         if (p.fotos.isNotEmpty)
                           SizedBox(
                             height: 120,
-                            child: ListView.builder(
+                            child: ReorderableListView.builder(
                               scrollDirection: Axis.horizontal,
                               itemCount: p.fotos.length,
+                              onReorderItem: (oldIndex, newIndex) =>
+                                  _reorderSlaPhoto(index, oldIndex, newIndex),
                               itemBuilder: (ctx, i) {
                                 final hash = p.fotos[i];
                                 return Padding(
+                                  key: ValueKey('p${index}_f${i}_$hash'),
                                   padding: const EdgeInsets.only(right: 8),
                                   child: Stack(
                                     children: [
@@ -5416,6 +5528,44 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                         },
                                       ),
                                       Positioned(
+                                        left: 0,
+                                        top: 0,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              style: IconButton.styleFrom(
+                                                backgroundColor: Colors.white,
+                                                minimumSize: const Size(24, 24),
+                                                padding: EdgeInsets.zero,
+                                              ),
+                                              onPressed: () =>
+                                                  _rotateSlaPhoto(index, i, -90),
+                                              icon: const Icon(
+                                                Icons.rotate_left,
+                                                size: 14,
+                                              ),
+                                              tooltip: 'Putar kiri',
+                                            ),
+                                            const SizedBox(width: 2),
+                                            IconButton(
+                                              style: IconButton.styleFrom(
+                                                backgroundColor: Colors.white,
+                                                minimumSize: const Size(24, 24),
+                                                padding: EdgeInsets.zero,
+                                              ),
+                                              onPressed: () =>
+                                                  _rotateSlaPhoto(index, i, 90),
+                                              icon: const Icon(
+                                                Icons.rotate_right,
+                                                size: 14,
+                                              ),
+                                              tooltip: 'Putar kanan',
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Positioned(
                                         right: 0,
                                         top: 0,
                                         child: IconButton(
@@ -5438,11 +5588,14 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                                 ],
                                               ),
                                             );
-                                            if (confirm != true) return;
-                                            setState(() {
-                                              p.fotos.removeAt(i);
-                                              _markDirty();
-                                            });
+                                            if (confirm != true || !mounted) return;
+                                            final removed = p.fotos.removeAt(i);
+                                            setState(() => _markDirty());
+                                            await deletePhotoHashIfUnused(
+                                              StoreScope.of(context),
+                                              removed,
+                                              keep: _allSlaHashes(),
+                                            );
                                           },
                                         ),
                                       ),
@@ -5498,6 +5651,39 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
         ),
       ),
     );
+  }
+
+  Set<String> _allSlaHashes() => {
+        for (final point in _evidence.points) ...point.fotos,
+      };
+
+  Future<void> _rotateSlaPhoto(
+    int pointIndex,
+    int photoIndex,
+    int degrees,
+  ) async {
+    final point = _evidence.points[pointIndex];
+    final oldHash = point.fotos[photoIndex];
+    final newHash = await rotatePhotoHash(oldHash, degrees);
+    if (newHash == oldHash || !mounted) return;
+    setState(() {
+      point.fotos[photoIndex] = newHash;
+      _markDirty();
+    });
+    await deletePhotoHashIfUnused(
+      StoreScope.of(context),
+      oldHash,
+      keep: _allSlaHashes(),
+    );
+  }
+
+  void _reorderSlaPhoto(int pointIndex, int oldIndex, int newIndex) {
+    setState(() {
+      final list = _evidence.points[pointIndex].fotos;
+      final item = list.removeAt(oldIndex);
+      list.insert(newIndex.clamp(0, list.length), item);
+      _markDirty();
+    });
   }
 
   Future<void> _addPhotoBytes(int pointIndex, Uint8List bytes) async {

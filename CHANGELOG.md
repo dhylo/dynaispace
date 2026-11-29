@@ -2,6 +2,7 @@
 
 ## v0.4.0-alpha
 
+- Foto di form **Inspeksi** dan **SLA**: tombol putar kiri/kanan 90° (PNG lossless, hash lama dibersihkan) dan tahan-geser untuk mengurutkan ulang foto. Urutan baru otomatis memengaruhi `composite`/PDF.
 - Penandatanganan: MSIX self-signed (`CN=TAPAS`) lewat `msix`; Android release APK ditandatangani keystore baru (`upload-keystore.jks`, kredensial di `android/key.properties` yang di-gitignore). Update checker kini aktif di Windows (.msix) dan Android (.apk).
 - Build Windows: konfigurasi MSIX (`CN=TAPAS`, identitas `com.tapas.laporankegiatan`) via `dart run msix:create`. Auto-check update saat startup dari GitHub Releases `dhylo/tapas-release`, dialog Unduh/Nanti untuk file `.msix`; offline diabaikan.
 - Seed Master Lokasi/Unit: tombol **Isi Data Master** kini juga menambah 8 lokasi gabungan `UP3 ... & ULP TERSEBAR` (selain 8 lokasi dasar & 61 unit) untuk dropdown Lokasi Umum SLA. Tetap manual, tanpa auto-seed, penyimpanan SharedPreferences.

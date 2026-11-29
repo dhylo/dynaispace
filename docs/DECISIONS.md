@@ -2,6 +2,7 @@
 
 ## v0.4.0-alpha
 
+- Rotasi & urutan foto (Inspeksi + SLA): rotasi memakai `img.copyRotate` + `encodePng` (lossless), disimpan sebagai hash baru; hash lama dihapus hanya jika tidak direferensikan data lain maupun form aktif. `ImageStorage.deleteImage()` juga membersihkan cache. Urutan SLA pakai `ReorderableListView.builder` dengan `onReorderItem` (Flutter 3.47, `onReorder` sudah deprecated); grid Inspeksi pakai `LongPressDraggable<int>` + `DragTarget<int>` karena `ReorderableGridView` belum ada. Keduanya menandai dirty; Inspeksi menghitung ulang `composite`.
 - Penandatanganan rilis: MSIX memakai sertifikat self-signed bawaan `msix` (`sign_msix: true`, publisher `CN=TAPAS`); sertifikat `.cer` ikut di-release agar user bisa trust. Android memakai keystore release baru (`android/app/upload-keystore.jks`, alias `upload`) dengan kredensial di `android/key.properties` (gitignore); `build.gradle.kts` memuatnya lewat `Properties`. `storeFile` memakai forward slash karena `Properties.load` menginterpretasi backslash sebagai escape.
 - `checkForUpdate` tidak lagi dibatasi Windows: Android mengambil aset `.apk`, Windows `.msix` dari Release yang sama.
 - Master Lokasi/Unit tetap di SharedPreferences (61 unit/8 lokasi terlalu kecil untuk SQLite). `seedUnits()` dipicu manual lewat tombol **Isi Data Master**, dan kini menyisipkan 8 lokasi gabungan `UP3 ... & ULP TERSEBAR` di samping 8 lokasi dasar agar dropdown Lokasi Umum SLA langsung terisi. `changed` terpisah dari `added` supaya penambahan lokasi saja tetap tersimpan.
