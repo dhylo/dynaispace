@@ -1,5 +1,9 @@
 # DECISIONS
 
+## v0.5.0-alpha
+
+- Rilis berikutnya memakai tag `v0.5.0`; versi lokal (`pubspec`, `lib/version.dart`, `msix_version`) disamakan `0.5.0-alpha+1` / `0.5.0.0` agar update checker mendeteksi pembaharuan.
+
 ## v0.4.0-alpha
 
 - Rotasi & urutan foto (Inspeksi + SLA): rotasi memakai `img.copyRotate` + `encodePng` (lossless), disimpan sebagai hash baru; hash lama dihapus hanya jika tidak direferensikan data lain maupun form aktif. `ImageStorage.deleteImage()` juga membersihkan cache. Urutan SLA pakai `ReorderableListView.builder` dengan `onReorderItem` (Flutter 3.47, `onReorder` sudah deprecated); grid Inspeksi pakai `LongPressDraggable<int>` + `DragTarget<int>` karena `ReorderableGridView` belum ada. Keduanya menandai dirty; Inspeksi menghitung ulang `composite`.

@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.5.0-alpha
+
+- Bump versi aplikasi ke `0.5.0-alpha+1` (MSIX `0.5.0.0`) dan rilis GitHub `v0.5.0` dengan aset MSIX + sertifikat + APK. Update checker akan menampilkan dialog unduh bagi pengguna versi lama.
+
 ## v0.4.0-alpha
 
 - Foto di form **Inspeksi** dan **SLA**: tombol putar kiri/kanan 90° (PNG lossless, hash lama dibersihkan) dan tahan-geser untuk mengurutkan ulang foto. Urutan baru otomatis memengaruhi `composite`/PDF.
