@@ -2,6 +2,9 @@
 
 ## v0.5.2-alpha
 
+- Spacer center baris terakhir dihapus — aturan gap 5 pt berlaku untuk semua baris.
+- Watermark tertutup karena `Container` abu digambar setelahnya. Sekarang urutan Stack: background abu → watermark → GestureDetector transparan + kertas → loading → kontrol.
+- Auto-hide kontrol tidak lagi memakai `AnimatedOpacity+IgnorePointer` (menyebabkan `Failed to update ui::AXTree`), tapi `Visibility(visible, maintainState: true)`.
 - Baris terakhir grid SLA tidak lagi dibatasi 194 pt; memakai sisa area halaman (clamp 80–600) sehingga foto portrait lebih besar, tetap contain & center di sel.
 - Watermark: ukuran 2200 px, opasitas 0,16, tetap FittedBox cover + ClipRect — bagian kiri/kanan terlihat di margin abu, tidak mencolok.
 - `safeImageMemory()` dipakai di semua `Image.memory` thumbnail (Inspeksi & SLA) dengan validasi + `errorBuilder` → placeholder `broken_image`; data tidak dihapus.

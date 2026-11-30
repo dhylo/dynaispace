@@ -2,6 +2,9 @@
 
 ## v0.5.2-alpha
 
+- Gap semua baris foto SLA kembali konsisten 5 pt (spacer center dihapus).
+- Watermark akhirnya tampil: background abu jadi layer paling bawah, watermark di atasnya. Kontrol auto-hide pakai `Visibility` agar tidak mengacaukan accessibility tree.
+
 - Foto baris bawah SLA memakai sisa ruang halaman lebih penuh (contain, tanpa crop). Watermark tetap di tengah tapi dibesar & opasitas diturunkan agar terlihat di kiri/kanan kertas.
 - Thumbnail Inspeksi/SLA kini memakai `safeImageMemory` (validasi + `errorBuilder`) agar `Invalid image data` tidak mengganggu form.
 - Semua notifikasi SnackBar durasinya **10 detik** dan punya tombol Tutup/Buka.

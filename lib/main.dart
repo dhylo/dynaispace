@@ -4276,7 +4276,6 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
   final fixedUsed = lastIndex * 194.0 + gap * lastIndex;
   final rowWidths = <List<double>>[];
   final heights = <double>[];
-  var lastFree = 0.0;
   for (var r = 0; r < groups.length; r++) {
     final group = groups[r];
     if (r < lastIndex) {
@@ -4293,21 +4292,15 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
       final height =
           (natural > remaining ? remaining : natural).clamp(80.0, 600.0);
       heights.add(height);
-      lastFree = ((remaining - height) / 2).clamp(0.0, 300.0);
     } else {
       rowWidths.add(List<double>.filled(group.length, 259));
-      final height = remaining.clamp(80.0, 600.0);
-      heights.add(height);
-      lastFree = ((remaining - height) / 2).clamp(0.0, 300.0);
+      heights.add(remaining.clamp(80.0, 600.0));
     }
   }
 
   final rows = <pw.Widget>[];
   for (var r = 0; r < groups.length; r++) {
     final group = groups[r];
-    if (r == lastIndex && lastFree > 0) {
-      rows.add(pw.SizedBox(height: lastFree));
-    }
     final height = heights[r];
     if (group.length == 1) {
       rows.add(
@@ -4345,7 +4338,6 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
     }
     if (r < groups.length - 1) rows.add(pw.SizedBox(height: gap));
   }
-  if (lastFree > 0) rows.add(pw.SizedBox(height: lastFree));
 
   return pw.Column(
     mainAxisSize: pw.MainAxisSize.min,
@@ -6425,6 +6417,9 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
         child: RepaintBoundary(
           child: Stack(
             children: [
+              const Positioned.fill(
+                child: ColoredBox(color: Color(0xFFD9DDE3)),
+              ),
               ClipRect(
                 child: IgnorePointer(
                   child: SizedBox.expand(
@@ -6463,7 +6458,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                 onHorizontalDragEnd: _handleHorizontalDrag,
                 onDoubleTap: () => _applyScaleAt(1, null),
                 child: Container(
-                  color: const Color(0xFFD9DDE3),
+                  color: Colors.transparent,
                   child: InteractiveViewer(
                     transformationController: _controller,
                     minScale: 1,
@@ -6488,12 +6483,10 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                 right: 0,
                 child: MouseRegion(
                   onEnter: (_) => _showControls(),
-                  child: AnimatedOpacity(
-                    opacity: _controlsVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: IgnorePointer(
-                      ignoring: !_controlsVisible,
-                      child: Center(
+                  child: Visibility(
+                    visible: _controlsVisible,
+                    maintainState: true,
+                    child: Center(
                         child: Container(
                           decoration: pill,
                           child: Row(
@@ -6529,19 +6522,16 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                     ),
                   ),
                 ),
-              ),
               Positioned(
                 bottom: 12,
                 left: 0,
                 right: 0,
                 child: MouseRegion(
                   onEnter: (_) => _showControls(),
-                  child: AnimatedOpacity(
-                    opacity: _controlsVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: IgnorePointer(
-                      ignoring: !_controlsVisible,
-                      child: Center(
+                  child: Visibility(
+                    visible: _controlsVisible,
+                    maintainState: true,
+                    child: Center(
                         child: Container(
                           decoration: pill,
                           child: Row(
@@ -6586,7 +6576,6 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
