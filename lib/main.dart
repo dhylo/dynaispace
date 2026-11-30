@@ -4187,8 +4187,8 @@ Future<String> combineImagesToGrid(List<String> base64OrPathList) async {
 /// follow the Word reference: 6.85 cm for <=6 photos (2 rows x 3 cols),
 /// 4.50 cm for 7-12 photos (3 rows x 4 cols). Margin narrow = 1.27 cm.
 pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
-  // Aturan lebar dulu: area 523pt (A4 margin 36), gap 5pt rata. Tiap baris
-  // dibagi proporsional sesuai rasio foto, tinggi mengikuti rasio (contain).
+  // Area foto 523pt (A4 margin 36), gap 5pt. Baris sebelum terakhir tetap
+  // 259x194 (4:3); baris terakhir menyesuaikan sisa ruang & di-center.
   const double gap = 5;
   const double availableWidth = 523;
   const double headerReserve = 3 * 31.7 + 10;
@@ -4207,12 +4207,6 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
     return w / h;
   }
 
-  final groups = <List<int>>[];
-  for (var start = 0; start < providers.length; start += 2) {
-    final end = start + 2 > providers.length ? providers.length : start + 2;
-    groups.add(List<int>.generate(end - start, (k) => start + k));
-  }
-
   final availableHeight = (PdfPageFormat.a4.height -
           72 -
           headerReserve -
@@ -4220,13 +4214,47 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
       .clamp(200.0, 1000.0)
       .toDouble();
 
-  // Baris sebelum terakhir tetap 259x194 pt (4:3, gap 5 pt). Hanya baris
-  // terakhir yang menyesuaikan sisa ruang bawah halaman.
+  // Tepat 2 foto: 1 kolom x 2 baris, lebar penuh, contain, center vertikal.
+  if (providers.length == 2) {
+    final h1 = availableWidth / aspectOf(providers[0]);
+    final h2 = availableWidth / aspectOf(providers[1]);
+    final scale = (h1 + h2 + gap) > availableHeight
+        ? (availableHeight - gap) / (h1 + h2)
+        : 1.0;
+    final heights = [h1 * scale, h2 * scale];
+    final used = heights[0] + heights[1] + gap;
+    final free = ((availableHeight - used) / 2).clamp(0.0, 400.0).toDouble();
+    return pw.Column(
+      mainAxisSize: pw.MainAxisSize.min,
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.SizedBox(height: free),
+        for (var i = 0; i < 2; i++) ...[
+          if (i > 0) pw.SizedBox(height: gap),
+          pw.SizedBox(
+            width: availableWidth,
+            height: heights[i],
+            child: pw.Center(
+              child: pw.Image(providers[i], fit: pw.BoxFit.contain),
+            ),
+          ),
+        ],
+        pw.SizedBox(height: free),
+      ],
+    );
+  }
+
+  final groups = <List<int>>[];
+  for (var start = 0; start < providers.length; start += 2) {
+    final end = start + 2 > providers.length ? providers.length : start + 2;
+    groups.add(List<int>.generate(end - start, (k) => start + k));
+  }
+
   final lastIndex = groups.length - 1;
-  final fixedRows = lastIndex;
-  final fixedUsed = fixedRows * 194.0 + gap * fixedRows;
+  final fixedUsed = lastIndex * 194.0 + gap * lastIndex;
   final rowWidths = <List<double>>[];
   final heights = <double>[];
+  var lastFree = 0.0;
   for (var r = 0; r < groups.length; r++) {
     final group = groups[r];
     if (r < lastIndex) {
@@ -4235,20 +4263,29 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
       continue;
     }
 
-    final remaining = (availableHeight - fixedUsed).clamp(80.0, 1000.0).toDouble();
+    final remaining =
+        (availableHeight - fixedUsed).clamp(80.0, 1000.0).toDouble();
     if (group.length == 1) {
       rowWidths.add([availableWidth]);
       final natural = availableWidth / aspectOf(providers[group.first]);
-      heights.add((natural > remaining ? remaining : natural).clamp(80.0, 600.0));
+      final height =
+          (natural > remaining ? remaining : natural).clamp(80.0, 600.0);
+      heights.add(height);
+      lastFree = ((remaining - height) / 2).clamp(0.0, 300.0);
     } else {
       rowWidths.add(List<double>.filled(group.length, 259));
-      heights.add(remaining.clamp(80.0, 194.0));
+      final height = remaining.clamp(80.0, 194.0);
+      heights.add(height);
+      lastFree = ((remaining - height) / 2).clamp(0.0, 300.0);
     }
   }
 
   final rows = <pw.Widget>[];
   for (var r = 0; r < groups.length; r++) {
     final group = groups[r];
+    if (r == lastIndex && lastFree > 0) {
+      rows.add(pw.SizedBox(height: lastFree));
+    }
     final height = heights[r];
     if (group.length == 1) {
       rows.add(
@@ -4286,15 +4323,7 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
     }
     if (r < groups.length - 1) rows.add(pw.SizedBox(height: gap));
   }
-
-  // Tepat 2 foto: baris di-center vertikal di sisa area halaman.
-  if (providers.length == 2) {
-    final used = heights.fold<double>(0, (sum, height) => sum + height) +
-        gap * (groups.length - 1);
-    final free = ((availableHeight - used) / 2).clamp(0.0, 400.0).toDouble();
-    rows.insert(0, pw.SizedBox(height: free));
-    rows.add(pw.SizedBox(height: free));
-  }
+  if (lastFree > 0) rows.add(pw.SizedBox(height: lastFree));
 
   return pw.Column(
     mainAxisSize: pw.MainAxisSize.min,
@@ -6382,32 +6411,34 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
         child: RepaintBoundary(
           child: Stack(
             children: [
-              IgnorePointer(
-                child: SizedBox.expand(
-                  child: Opacity(
-                    opacity: 0.5,
-                    child: FittedBox(
-                      fit: BoxFit.cover,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Image.asset(
-                            'assets/images/logo_tamesti.png',
-                            width: 1100,
-                            height: 1100,
-                            fit: BoxFit.contain,
-                          ),
-                          Text(
-                            Platform.isAndroid || Platform.isIOS
-                                ? 'PT. TAPAS'
-                                : 'PT. TAMESTI PALIKSSA SEJAHTERA',
-                            style: const TextStyle(
-                              fontSize: 40,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF6B7280),
+              ClipRect(
+                child: IgnorePointer(
+                  child: SizedBox.expand(
+                    child: Opacity(
+                      opacity: 0.5,
+                      child: FittedBox(
+                        fit: BoxFit.cover,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset(
+                              'assets/images/logo_tamesti.png',
+                              width: 1100,
+                              height: 1100,
+                              fit: BoxFit.contain,
                             ),
-                          ),
-                        ],
+                            Text(
+                              Platform.isAndroid || Platform.isIOS
+                                  ? 'PT. TAPAS'
+                                  : 'PT. TAMESTI PALIKSSA SEJAHTERA',
+                              style: const TextStyle(
+                                fontSize: 40,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF6B7280),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

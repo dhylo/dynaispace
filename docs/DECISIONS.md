@@ -2,6 +2,8 @@
 
 ## v0.5.2-alpha
 
+- Watermark dibungkus `ClipRect` setelah `FittedBox(cover)` — `cover` membuat child lebih tinggi dari canvas dan tanpa clip bagiannya tampil di navbar. Sekarang terpotong tepat di area abu.
+- Grid SLA: tepat 2 foto = 1 kolom × 2 baris, tiap foto lebar 523 pt dengan tinggi proporsional diskalakan agar muat; `contain` + center. Baris terakhir pada 4/6 foto diberi spacer atas/bawah agar center di sisa ruang.
 - Watermark: `Column` dengan logo 1100 px di canvas 629 px menyebabkan `RenderFlex overflowed by 528 px`. Sekarang dibungkus `SizedBox.expand` + `FittedBox(fit: BoxFit.cover)` agar diskalakan mengikuti canvas, tetap terlihat di pinggir kertas.
 - Grid SLA final: baris sebelum terakhir **fixed 259×194 pt** (4:3, gap 5 pt); baris terakhir memakai sisa ruang halaman dengan lebar kolom 259 pt dan foto `BoxFit.contain` di-center di sel. Tepat 2 foto tetap 259×194 dan baris di-center vertikal.
 - `_orphanImageHashes()` sekarang membaca byte tiap file dan hanya mengembalikan yang lolos `isValidImageBytes()`, mencegah `Invalid image data` di `Image.file()` dialog Pulihkan.

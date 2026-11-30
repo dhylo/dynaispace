@@ -2,6 +2,8 @@
 
 ## v0.5.2-alpha
 
+- Watermark dibungkus `ClipRect` agar tidak lagi muncul di navbar (hanya di area canvas abu).
+- Grid SLA: tepat 2 foto kini **1 kolom × 2 baris** lebar penuh 523 pt, `contain`, center vertikal; foto 5–6 di baris akhir di-center di sisa ruang halaman.
 - Perbaikan error preview: watermark kini memakai `SizedBox.expand` + `FittedBox(BoxFit.cover)` supaya tidak overflow pada canvas kecil.
 - Grid SLA dikoreksi: 4 foto pertama tetap 259×194 (4:3, gap 5 pt); hanya baris terakhir yang menyesuaikan sisa ruang bawah dengan foto di-center di sel (contain, tanpa crop).
 - Dialog Pulihkan Foto hanya menampilkan file yang lolos validasi gambar.
