@@ -9,6 +9,8 @@
 - Commit: `perf: avoid app rebuilds and cache image bytes/fonts (v0.4.0-alpha)`
 - Tag: `v0.4.0-alpha` (pending tag)
 
+- Catatan UI: SnackBar 10 detik + tombol Tutup/Buka (`showAppSnack`); thumbnail pakai `safeImageMemory` (validasi + errorBuilder); watermark canvas besar transparan di belakang kertas.
+
 ## File structure
 - `lib/main.dart`: single-file app dengan all logic (Inspeksi + Evidence SLA)
 - `pubspec.yaml`: versi alpha (`0.4.0-alpha+1`), `file_picker ^10.3.0`

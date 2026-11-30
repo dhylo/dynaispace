@@ -1343,14 +1343,11 @@ Future<void> seedUnits(BuildContext context) async {
     await store.saveAll();
   }
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          added.isEmpty
-              ? (changed ? 'Lokasi baru disisipkan.' : 'Semua unit master sudah ada.')
-              : '${added.length} unit baru disisipkan.',
-        ),
-      ),
+    showAppSnack(
+      context,
+      added.isEmpty
+          ? (changed ? 'Lokasi baru disisipkan.' : 'Semua unit master sudah ada.')
+          : '${added.length} unit baru disisipkan.',
     );
   }
 }
@@ -2168,9 +2165,7 @@ Future<void> showStaffQr(
         TextButton(
           onPressed: () {
             Clipboard.setData(ClipboardData(text: qrPayload));
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Teks verifikasi disalin')),
-            );
+            showAppSnack(context, 'Teks verifikasi disalin');
           },
           child: const Text('Salin Teks'),
         ),
@@ -2279,7 +2274,7 @@ class _StaffDialogState extends State<_StaffDialog> {
                       border: Border.all(color: Colors.grey.shade300),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Image.memory(
+                    child: safeImageMemory(
                       base64Decode(signature!),
                       fit: BoxFit.contain,
                     ),
@@ -2376,9 +2371,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onPressed: () async {
                   await store.saveCompany(company.text);
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Pengaturan tersimpan')),
-                    );
+                    showAppSnack(context, 'Pengaturan tersimpan');
                   }
                 },
                 icon: const Icon(Icons.save),
@@ -3052,11 +3045,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                         onPressed: () async {
                           final saved = await saveFormData();
                           if (saved && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Draft inspeksi tersimpan'),
-                              ),
-                            );
+                            showAppSnack(context, 'Draft inspeksi tersimpan');
                           }
                         },
                         icon: const Icon(Icons.save_outlined),
@@ -3267,13 +3256,9 @@ class _DocumentationPageState extends State<DocumentationPage> {
       data.isFinalized = finalize;
       await store.saveInspection(data);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            finalize ? 'Inspeksi berhasil disimpan' : 'Draft dokumentasi tersimpan',
-          ),
-          duration: const Duration(seconds: 3),
-        ),
+      showAppSnack(
+        context,
+        finalize ? 'Inspeksi berhasil disimpan' : 'Draft dokumentasi tersimpan',
       );
       if (finalize) Navigator.popUntil(context, (route) => route.isFirst);
     } finally {
@@ -3330,7 +3315,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              return Image.memory(snapshot.data!, fit: BoxFit.cover);
+              return safeImageMemory(snapshot.data!, fit: BoxFit.cover);
             },
           ),
           Positioned(
@@ -3648,7 +3633,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                       child: CircularProgressIndicator(),
                                     );
                                   }
-                                  return Image.memory(
+                                  return safeImageMemory(
                                     snapshot.data!,
                                     fit: BoxFit.cover,
                                   );
@@ -3685,7 +3670,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                         images[index],
                                       ),
                                       builder: (context, snapshot) => snapshot.hasData
-                                          ? Image.memory(
+                                          ? safeImageMemory(
                                               snapshot.data!,
                                               fit: BoxFit.cover,
                                             )
@@ -3957,6 +3942,43 @@ bool isValidImageBytes(Uint8List bytes) {
   } catch (_) {
     return false;
   }
+}
+
+void showAppSnack(
+  BuildContext context,
+  String text, {
+  SnackBarAction? action,
+}) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(text),
+      duration: const Duration(seconds: 10),
+      action: action ??
+          SnackBarAction(
+            label: 'Tutup',
+            onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+          ),
+    ),
+  );
+}
+
+Widget safeImageMemory(
+  Uint8List bytes, {
+  BoxFit? fit,
+  double? width,
+  double? height,
+}) {
+  if (!isValidImageBytes(bytes)) {
+    return const Center(child: Icon(Icons.broken_image, size: 28));
+  }
+  return Image.memory(
+    bytes,
+    fit: fit,
+    width: width,
+    height: height,
+    errorBuilder: (_, _, _) =>
+        const Center(child: Icon(Icons.broken_image, size: 28)),
+  );
 }
 
 class ImageStorage {
@@ -4274,7 +4296,7 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
       lastFree = ((remaining - height) / 2).clamp(0.0, 300.0);
     } else {
       rowWidths.add(List<double>.filled(group.length, 259));
-      final height = remaining.clamp(80.0, 194.0);
+      final height = remaining.clamp(80.0, 600.0);
       heights.add(height);
       lastFree = ((remaining - height) / 2).clamp(0.0, 300.0);
     }
@@ -4344,9 +4366,7 @@ Future<void> _openPdfForManualPrint(
   await file.writeAsBytes(bytes);
   await openFileWithOs(file.path);
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    showAppSnack(context, message);
   }
 }
 
@@ -5030,14 +5050,18 @@ class _PdfPageState extends State<PdfPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('PDF disimpan: $savedName'),
-        duration: const Duration(seconds: 3),
+        duration: const Duration(seconds: 10),
         action: canOpen
             ? SnackBarAction(
                 label: 'Buka',
                 onPressed: () =>
                     widget.store.runBusy(() => openFileWithOs(savedPath)),
               )
-            : null,
+            : SnackBarAction(
+                label: 'Tutup',
+                onPressed: () =>
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+              ),
       ),
     );
   }
@@ -5411,9 +5435,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   void _pasteActive() {
     final index = _activePointIndex;
     if (index == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pilih point dulu sebelum paste')),
-      );
+      showAppSnack(context, 'Pilih point dulu sebelum paste');
       return;
     }
     _pasteImage(index);
@@ -5488,9 +5510,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   Future<void> _saveInner({required bool finalize}) async {
     if (_locController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lokasi diperlukan')),
-      );
+      showAppSnack(context, 'Lokasi diperlukan');
       return;
     }
     _evidence.lokasi = _locController.text.trim();
@@ -5505,15 +5525,11 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   Future<void> _generatePdf() async {
     if (_locController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lokasi diperlukan')),
-      );
+      showAppSnack(context, 'Lokasi diperlukan');
       return;
     }
     if (_evidence.points.every((p) => p.fotos.isEmpty && !p.noActivity)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Belum ada foto untuk PDF')),
-      );
+      showAppSnack(context, 'Belum ada foto untuk PDF');
       return;
     }
     _evidence.lokasi = _locController.text.trim();
@@ -5628,7 +5644,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                           if (snap.hasData && snap.data != null) {
                                             return ClipRRect(
                                               borderRadius: BorderRadius.circular(8),
-                                              child: Image.memory(
+                                              child: safeImageMemory(
                                                 snap.data!,
                                                 width: 100,
                                                 height: 100,
@@ -5816,9 +5832,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     final orphans = await _orphanImageHashes();
     if (!mounted) return;
     if (orphans.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tidak ada foto yang bisa dipulihkan')),
-      );
+      showAppSnack(context, 'Tidak ada foto yang bisa dipulihkan');
       return;
     }
 
@@ -6415,7 +6429,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                 child: IgnorePointer(
                   child: SizedBox.expand(
                     child: Opacity(
-                      opacity: 0.5,
+                      opacity: 0.16,
                       child: FittedBox(
                         fit: BoxFit.cover,
                         child: Column(
@@ -6423,8 +6437,8 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                           children: [
                             Image.asset(
                               'assets/images/logo_tamesti.png',
-                              width: 1100,
-                              height: 1100,
+                              width: 2200,
+                              height: 2200,
                               fit: BoxFit.contain,
                             ),
                             Text(
@@ -6432,7 +6446,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                                   ? 'PT. TAPAS'
                                   : 'PT. TAMESTI PALIKSSA SEJAHTERA',
                               style: const TextStyle(
-                                fontSize: 40,
+                                fontSize: 80,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF6B7280),
                               ),
@@ -6773,14 +6787,18 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('PDF tersimpan: $savedName'),
-        duration: const Duration(seconds: 3),
+        duration: const Duration(seconds: 10),
         action: canOpen
             ? SnackBarAction(
                 label: 'Buka',
                 onPressed: () =>
                     store.runBusy(() => openFileWithOs(savedPath)),
               )
-            : null,
+            : SnackBarAction(
+                label: 'Tutup',
+                onPressed: () =>
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+              ),
       ),
     );
   }

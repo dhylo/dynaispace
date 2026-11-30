@@ -2,6 +2,10 @@
 
 ## v0.5.2-alpha
 
+- Foto baris bawah SLA memakai sisa ruang halaman lebih penuh (contain, tanpa crop). Watermark tetap di tengah tapi dibesar & opasitas diturunkan agar terlihat di kiri/kanan kertas.
+- Thumbnail Inspeksi/SLA kini memakai `safeImageMemory` (validasi + `errorBuilder`) agar `Invalid image data` tidak mengganggu form.
+- Semua notifikasi SnackBar durasinya **10 detik** dan punya tombol Tutup/Buka.
+
 - Watermark dibungkus `ClipRect` agar tidak lagi muncul di navbar (hanya di area canvas abu).
 - Grid SLA: tepat 2 foto kini **1 kolom × 2 baris** lebar penuh 523 pt, `contain`, center vertikal; foto 5–6 di baris akhir di-center di sisa ruang halaman.
 - Perbaikan error preview: watermark kini memakai `SizedBox.expand` + `FittedBox(BoxFit.cover)` supaya tidak overflow pada canvas kecil.
