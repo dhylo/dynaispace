@@ -2,6 +2,9 @@
 
 ## v0.5.2-alpha
 
+- Perbaikan error preview: watermark kini memakai `SizedBox.expand` + `FittedBox(BoxFit.cover)` supaya tidak overflow pada canvas kecil.
+- Grid SLA dikoreksi: 4 foto pertama tetap 259×194 (4:3, gap 5 pt); hanya baris terakhir yang menyesuaikan sisa ruang bawah dengan foto di-center di sel (contain, tanpa crop).
+- Dialog Pulihkan Foto hanya menampilkan file yang lolos validasi gambar.
 - Perbaikan foto rusak (revisi): byte tidak valid hanya dilewati saat render PDF — **tidak lagi menghapus hash/foto/data user otomatis**. Validasi diperlonggar: magic bytes **atau** `img.decodeImage` berhasil, sehingga format seperti BMP tidak salah terklasifikasi. `ImageStorage.saveImage` tetap menolak byte bukan gambar.
 - Tombol **Pulihkan Foto** di form SLA: pindai file gambar orphan di folder `images`, pilih foto + point tujuan, lalu tambahkan kembali ke `p.fotos`.
 - Grid SLA memakai aturan lebar-penuh: area 523pt, gap 5pt; lebar tiap foto proporsional rasio sehingga satu baris penuh, tinggi mengikuti rasio. Jika total tinggi tidak muat, tinggi diskalakan turun dengan `contain` (tanpa crop/gepeng); foto portrait di baris akhir tetap di-center di selnya.

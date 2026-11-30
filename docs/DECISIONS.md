@@ -2,6 +2,9 @@
 
 ## v0.5.2-alpha
 
+- Watermark: `Column` dengan logo 1100 px di canvas 629 px menyebabkan `RenderFlex overflowed by 528 px`. Sekarang dibungkus `SizedBox.expand` + `FittedBox(fit: BoxFit.cover)` agar diskalakan mengikuti canvas, tetap terlihat di pinggir kertas.
+- Grid SLA final: baris sebelum terakhir **fixed 259×194 pt** (4:3, gap 5 pt); baris terakhir memakai sisa ruang halaman dengan lebar kolom 259 pt dan foto `BoxFit.contain` di-center di sel. Tepat 2 foto tetap 259×194 dan baris di-center vertikal.
+- `_orphanImageHashes()` sekarang membaca byte tiap file dan hanya mengembalikan yang lolos `isValidImageBytes()`, mencegah `Invalid image data` di `Image.file()` dialog Pulihkan.
 - Validasi gambar (revisi setelah insiden penghapusan data): `isValidImageBytes()` = magic bytes PNG/JPEG/GIF/WebP **atau** `img.decodeImage(bytes) != null`. Dipakai di `saveImage()`, grid SLA, dan `_renderPdf`. Saat render, foto invalid **hanya dilewati**; tidak ada penghapusan hash, file, atau `saveAll()` otomatis — data user tidak berubah hanya karena membuka PDF.
 - Helper **Pulihkan Foto** di form SLA: `_orphanImageHashes()` memindai `ApplicationSupport/images/*.png` yang tidak direferensikan inspection/sla, lalu dialog grid + dropdown point untuk menambahkan kembali hash ke `p.fotos`. File yang sudah terhapus permanen tidak bisa pulih lewat helper ini.
 - Aturan final grid SLA: **lebar dulu**. Setiap baris 2 foto memakai `H = (523 - 5) / (a1 + a2)` dan lebar `H * a`, sehingga baris selalu penuh 523 pt dengan gap 5 pt; dua foto 4:3 menghasilkan 259×194 pt seperti contoh. Foto ganjil lebar penuh. Jika total tinggi > area, semua tinggi diskalakan turun tetapi gambar tetap `BoxFit.contain` dan di-center di sel — tidak crop, tidak gepeng. Baris terakhir portrait yang tidak muat tetap di-center.

@@ -4213,37 +4213,38 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
     groups.add(List<int>.generate(end - start, (k) => start + k));
   }
 
-  final rowWidths = <List<double>>[];
-  final naturalHeights = <double>[];
-  for (final group in groups) {
-    if (group.length == 1) {
-      rowWidths.add([availableWidth]);
-      naturalHeights.add(availableWidth / aspectOf(providers[group.first]));
-    } else {
-      final a1 = aspectOf(providers[group[0]]);
-      final a2 = aspectOf(providers[group[1]]);
-      final height = (availableWidth - gap) / (a1 + a2);
-      rowWidths.add([height * a1, height * a2]);
-      naturalHeights.add(height);
-    }
-  }
-
-  final totalHeight = naturalHeights.fold<double>(
-        0,
-        (sum, height) => sum + height,
-      ) +
-      gap * (groups.length - 1);
   final availableHeight = (PdfPageFormat.a4.height -
           72 -
           headerReserve -
           bottomReserve)
       .clamp(200.0, 1000.0)
       .toDouble();
-  final scale =
-      totalHeight > availableHeight ? availableHeight / totalHeight : 1.0;
-  final heights = [
-    for (final height in naturalHeights) (height * scale).toDouble(),
-  ];
+
+  // Baris sebelum terakhir tetap 259x194 pt (4:3, gap 5 pt). Hanya baris
+  // terakhir yang menyesuaikan sisa ruang bawah halaman.
+  final lastIndex = groups.length - 1;
+  final fixedRows = lastIndex;
+  final fixedUsed = fixedRows * 194.0 + gap * fixedRows;
+  final rowWidths = <List<double>>[];
+  final heights = <double>[];
+  for (var r = 0; r < groups.length; r++) {
+    final group = groups[r];
+    if (r < lastIndex) {
+      rowWidths.add(List<double>.filled(group.length, 259));
+      heights.add(194);
+      continue;
+    }
+
+    final remaining = (availableHeight - fixedUsed).clamp(80.0, 1000.0).toDouble();
+    if (group.length == 1) {
+      rowWidths.add([availableWidth]);
+      final natural = availableWidth / aspectOf(providers[group.first]);
+      heights.add((natural > remaining ? remaining : natural).clamp(80.0, 600.0));
+    } else {
+      rowWidths.add(List<double>.filled(group.length, 259));
+      heights.add(remaining.clamp(80.0, 194.0));
+    }
+  }
 
   final rows = <pw.Widget>[];
   for (var r = 0; r < groups.length; r++) {
@@ -5767,17 +5768,18 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
       }
     }
 
-    return imagesDir
-        .listSync()
-        .whereType<File>()
-        .map((file) => p.basenameWithoutExtension(file.path))
-        .where(
-          (hash) =>
-              RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) &&
-              !referenced.contains(hash),
-        )
-        .toList()
-      ..sort();
+    final orphans = <String>[];
+    for (final file in imagesDir.listSync().whereType<File>()) {
+      final hash = p.basenameWithoutExtension(file.path);
+      if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) ||
+          referenced.contains(hash)) {
+        continue;
+      }
+      try {
+        if (isValidImageBytes(await file.readAsBytes())) orphans.add(hash);
+      } catch (_) {}
+    }
+    return orphans..sort();
   }
 
   Future<void> _showRecoverPhotos() async {
@@ -6381,29 +6383,32 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
           child: Stack(
             children: [
               IgnorePointer(
-                child: Center(
+                child: SizedBox.expand(
                   child: Opacity(
                     opacity: 0.5,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          'assets/images/logo_tamesti.png',
-                          width: 1100,
-                          height: 1100,
-                          fit: BoxFit.contain,
-                        ),
-                        Text(
-                          Platform.isAndroid || Platform.isIOS
-                              ? 'PT. TAPAS'
-                              : 'PT. TAMESTI PALIKSSA SEJAHTERA',
-                          style: const TextStyle(
-                            fontSize: 40,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF6B7280),
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Image.asset(
+                            'assets/images/logo_tamesti.png',
+                            width: 1100,
+                            height: 1100,
+                            fit: BoxFit.contain,
                           ),
-                        ),
-                      ],
+                          Text(
+                            Platform.isAndroid || Platform.isIOS
+                                ? 'PT. TAPAS'
+                                : 'PT. TAMESTI PALIKSSA SEJAHTERA',
+                            style: const TextStyle(
+                              fontSize: 40,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF6B7280),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
