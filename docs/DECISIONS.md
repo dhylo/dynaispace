@@ -2,6 +2,8 @@
 
 ## v0.5.2-alpha
 
+- Aturan final grid SLA: **lebar dulu**. Setiap baris 2 foto memakai `H = (523 - 5) / (a1 + a2)` dan lebar `H * a`, sehingga baris selalu penuh 523 pt dengan gap 5 pt; dua foto 4:3 menghasilkan 259×194 pt seperti contoh. Foto ganjil lebar penuh. Jika total tinggi > area, semua tinggi diskalakan turun tetapi gambar tetap `BoxFit.contain` dan di-center di sel — tidak crop, tidak gepeng. Baris terakhir portrait yang tidak muat tetap di-center.
+- Preview: kontrol kembali jadi overlay floating (tanpa band), auto-hide 3 detik, `MouseRegion.onEnter` pada kedua kontrol memunculkannya. Watermark logo+brand di tengah belakang kertas, opasitas 0,5; teks desktop vs mobile berbeda.
 - Grid SLA: tinggi baris = `cellWidth / aspect terkecil` di baris tersebut, diskalakan agar total tidak melebihi area A4. Foto portrait tidak lagi mengecil; tetap `BoxFit.contain`. Tepat 2 foto: sisa tinggi halaman dibagi atas/bawah agar baris center.
 - Preview: kontrol dikeluarkan dari overlay kertas menjadi dua band (atas/bawah) di canvas abu; `Column` dengan `Expanded` untuk kertas. `_showControls()` di-call saat pointer/zoom/pindah halaman dan Timer 3 detik menyembunyikan kontrol; `IgnorePointer` saat tersembunyi.
 
