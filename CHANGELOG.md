@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.5.2-alpha
+
+- Grid foto SLA adaptif: tinggi tiap baris mengikuti foto paling portrait (tanpa crop, tetap contain); untuk tepat 2 foto baris di-center vertikal.
+- Preview PDF: kontrol zoom & pagination pindah ke area abu-abu di luar kertas (kertas menyusut), auto-hide setelah 3 detik dan muncul saat disentuh/zoom.
+
 ## v0.5.1-alpha
 
 - Perbaikan notifikasi update: pengecekan dipindah dari `App.build` ke `HomePage` agar `showDialog` punya `Navigator`. Tombol **Cek Update** ditambahkan di sidebar; kegagalan request tetap diam di UI tetapi dicatat di log.

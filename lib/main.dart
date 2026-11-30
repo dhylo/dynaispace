@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -4153,11 +4154,13 @@ Future<String> combineImagesToGrid(List<String> base64OrPathList) async {
 /// follow the Word reference: 6.85 cm for <=6 photos (2 rows x 3 cols),
 /// 4.50 cm for 7-12 photos (3 rows x 4 cols). Margin narrow = 1.27 cm.
 pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
-  // Layout mengikuti contoh: 2 kolom x 3 baris, sel 259x194pt, gap 5pt.
+  // 2 kolom, gap 5pt. Tinggi tiap baris mengikuti foto paling portrait di
+  // baris itu (tanpa crop), lalu diskalakan agar tetap masuk halaman A4.
   const double cellWidth = 259;
-  const double cellHeight = 194;
   const double gap = 5;
   const double fullWidth = cellWidth * 2 + gap;
+  const double headerReserve = 3 * 31.7 + 10;
+  const double bottomReserve = 10;
 
   final providers = [for (final bytes in photos) pw.MemoryImage(bytes)];
 
@@ -4168,47 +4171,90 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
     return w / h;
   }
 
-  final rows = <pw.Widget>[];
+  final groups = <List<int>>[];
   for (var start = 0; start < photos.length; start += 2) {
     final end = start + 2 > photos.length ? photos.length : start + 2;
-    if (end - start == 1 && end == photos.length) {
-      // Foto ganjil: manfaatkan sel kosong, center, dan perbesar proporsional.
-      final aspect = aspectOf(providers[start]);
-      const headerReserve = 3 * 31.7; // judul + POINT + LOKASI
-      final previousRows = (photos.length - 1) ~/ 2;
-      final used = headerReserve + previousRows * (cellHeight + gap);
-      final maxHeight =
-          (PdfPageFormat.a4.height - 72 - used).clamp(140.0, 400.0).toDouble();
-      final height =
-          (fullWidth / aspect).clamp(cellHeight, maxHeight).toDouble();
+    groups.add(List<int>.generate(end - start, (k) => start + k));
+  }
+
+  final desired = <double>[];
+  for (final group in groups) {
+    if (group.length == 1) {
+      desired.add(
+        (fullWidth / aspectOf(providers[group.first]))
+            .clamp(140.0, 600.0)
+            .toDouble(),
+      );
+    } else {
+      final smallestAspect = group
+          .map((i) => aspectOf(providers[i]))
+          .reduce((a, b) => a < b ? a : b);
+      desired.add(
+        (cellWidth / smallestAspect).clamp(140.0, 600.0).toDouble(),
+      );
+    }
+  }
+
+  final totalDesired = desired.fold<double>(
+        0,
+        (sum, height) => sum + height,
+      ) +
+      gap * (groups.length - 1);
+  final available = (PdfPageFormat.a4.height -
+          72 -
+          headerReserve -
+          bottomReserve)
+      .clamp(200.0, 1000.0)
+      .toDouble();
+  final scale = totalDesired > available ? available / totalDesired : 1.0;
+  final heights = [
+    for (final height in desired)
+      (height * scale).clamp(100.0, 600.0).toDouble(),
+  ];
+
+  final rows = <pw.Widget>[];
+  for (var r = 0; r < groups.length; r++) {
+    final group = groups[r];
+    final height = heights[r];
+    if (group.length == 1) {
       rows.add(
         pw.SizedBox(
           width: fullWidth,
           height: height,
           child: pw.Center(
-            child: pw.Image(providers[start], fit: pw.BoxFit.contain),
+            child: pw.Image(providers[group.first], fit: pw.BoxFit.contain),
           ),
         ),
       );
     } else {
-      final cells = <pw.Widget>[];
-      for (var i = start; i < end; i++) {
-        cells.add(
-          pw.SizedBox(
-            width: cellWidth,
-            height: cellHeight,
-            child: pw.Image(providers[i], fit: pw.BoxFit.contain),
-          ),
-        );
-      }
       rows.add(
-        pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: cells,
+        pw.SizedBox(
+          width: fullWidth,
+          height: height,
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              for (final i in group)
+                pw.SizedBox(
+                  width: cellWidth,
+                  height: height,
+                  child: pw.Image(providers[i], fit: pw.BoxFit.contain),
+                ),
+            ],
+          ),
         ),
       );
     }
-    if (end < photos.length) rows.add(pw.SizedBox(height: gap));
+    if (r < groups.length - 1) rows.add(pw.SizedBox(height: gap));
+  }
+
+  // Tepat 2 foto: baris di-center vertikal di sisa area halaman.
+  if (photos.length == 2) {
+    final used = heights.fold<double>(0, (sum, height) => sum + height) +
+        gap * (groups.length - 1);
+    final free = ((available - used) / 2).clamp(0.0, 400.0).toDouble();
+    rows.insert(0, pw.SizedBox(height: free));
+    rows.add(pw.SizedBox(height: free));
   }
 
   return pw.Column(
@@ -5922,11 +5968,14 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   bool _loading = true;
   double _scale = 1;
   bool _ctrlHeld = false;
+  bool _controlsVisible = true;
+  Timer? _hideTimer;
 
   @override
   void initState() {
     super.initState();
     _prepare();
+    _showControls();
   }
 
   @override
@@ -5942,6 +5991,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
 
   @override
   void dispose() {
+    _hideTimer?.cancel();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -6007,6 +6057,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     if (_pageCount <= 0) return;
     final next = index < 0 ? 0 : (index >= _pageCount ? _pageCount - 1 : index);
     if (next == _pageIndex) return;
+    _showControls();
     setState(() {
       _pageIndex = next;
       _controller.value = Matrix4.identity();
@@ -6020,6 +6071,15 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     final velocity = details.primaryVelocity ?? 0;
     if (velocity.abs() < 200) return;
     _goToPage(_pageIndex + (velocity < 0 ? 1 : -1));
+  }
+
+  void _showControls() {
+    if (!mounted) return;
+    if (!_controlsVisible) setState(() => _controlsVisible = true);
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _controlsVisible = false);
+    });
   }
 
   void _setCtrl(bool value) {
@@ -6043,6 +6103,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   // focal == null → zoom dari tengah kertas (tombol/slider).
   // focal != null → zoom dari titik kursor (wheel/pinch).
   void _applyScaleAt(double value, Offset? focal) {
+    _showControls();
     final next = value.clamp(1.0, 5.0).toDouble();
     final old = _controller.value.getMaxScaleOnAxis();
     if (old <= 0) return;
@@ -6126,116 +6187,136 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
         if (!focused) _setCtrl(false);
       },
       child: Listener(
-        onPointerDown: (_) => _focusNode.requestFocus(),
+        onPointerDown: (_) {
+          _focusNode.requestFocus();
+          _showControls();
+        },
         onPointerSignal: _handleSignal,
         child: RepaintBoundary(
-          child: Stack(
+          child: Column(
             children: [
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onHorizontalDragEnd: _handleHorizontalDrag,
-                onDoubleTap: () => _applyScaleAt(1, null),
-                child: Container(
-                  color: const Color(0xFFD9DDE3),
-                  child: InteractiveViewer(
-                    transformationController: _controller,
-                    minScale: 1,
-                    maxScale: 5,
-                    scaleFactor: 1000000000,
-                    panEnabled: _scale > 1,
-                    onInteractionEnd: (_) {
-                      final current = _controller.value.getMaxScaleOnAxis();
-                      if ((current - _scale).abs() > 0.01 && mounted) {
-                        setState(() => _scale = current);
-                      }
-                    },
-                    child: _paper(),
-                  ),
-                ),
-              ),
-              if (_loading)
-                const Center(child: CircularProgressIndicator()),
-              Positioned(
-                top: 12,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    decoration: pill,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          onPressed: () => _zoomCenter(1 / 1.2),
-                          icon: const Icon(Icons.zoom_out, size: 18),
-                          tooltip: 'Perkecil',
+              AnimatedOpacity(
+                opacity: _controlsVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: IgnorePointer(
+                  ignoring: !_controlsVisible,
+                  child: SizedBox(
+                    height: 48,
+                    child: Center(
+                      child: Container(
+                        decoration: pill,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              onPressed: () => _zoomCenter(1 / 1.2),
+                              icon: const Icon(Icons.zoom_out, size: 18),
+                              tooltip: 'Perkecil',
+                            ),
+                            Text(
+                              '${(_scale * 100).round()}%',
+                              style: labelStyle,
+                            ),
+                            SizedBox(
+                              width: 220,
+                              child: Slider(
+                                value: _scale,
+                                min: 1,
+                                max: 5,
+                                onChanged: (v) => _applyScaleAt(v, null),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => _zoomCenter(1.2),
+                              icon: const Icon(Icons.zoom_in, size: 18),
+                              tooltip: 'Perbesar',
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${(_scale * 100).round()}%',
-                          style: labelStyle,
-                        ),
-                        SizedBox(
-                          width: 220,
-                          child: Slider(
-                            value: _scale,
-                            min: 1,
-                            max: 5,
-                            onChanged: (v) => _applyScaleAt(v, null),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => _zoomCenter(1.2),
-                          icon: const Icon(Icons.zoom_in, size: 18),
-                          tooltip: 'Perbesar',
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-              Positioned(
-                bottom: 12,
-                left: 0,
-                right: 0,
-                child: Center(
-                  child: Container(
-                    decoration: pill,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          onPressed: _pageIndex > 0
-                              ? () => _goToPage(0)
-                              : null,
-                          icon: const Icon(Icons.first_page, size: 18),
-                          tooltip: 'Halaman pertama',
+              Expanded(
+                child: Stack(
+                  children: [
+                    GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onHorizontalDragEnd: _handleHorizontalDrag,
+                      onDoubleTap: () => _applyScaleAt(1, null),
+                      child: Container(
+                        color: const Color(0xFFD9DDE3),
+                        child: InteractiveViewer(
+                          transformationController: _controller,
+                          minScale: 1,
+                          maxScale: 5,
+                          scaleFactor: 1000000000,
+                          panEnabled: _scale > 1,
+                          onInteractionEnd: (_) {
+                            final current =
+                                _controller.value.getMaxScaleOnAxis();
+                            if ((current - _scale).abs() > 0.01 && mounted) {
+                              setState(() => _scale = current);
+                            }
+                          },
+                          child: _paper(),
                         ),
-                        IconButton(
-                          onPressed: _pageIndex > 0
-                              ? () => _goToPage(_pageIndex - 1)
-                              : null,
-                          icon: const Icon(Icons.chevron_left, size: 18),
-                          tooltip: 'Halaman sebelumnya',
+                      ),
+                    ),
+                    if (_loading)
+                      const Center(child: CircularProgressIndicator()),
+                  ],
+                ),
+              ),
+              AnimatedOpacity(
+                opacity: _controlsVisible ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: IgnorePointer(
+                  ignoring: !_controlsVisible,
+                  child: SizedBox(
+                    height: 48,
+                    child: Center(
+                      child: Container(
+                        decoration: pill,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              onPressed: _pageIndex > 0
+                                  ? () => _goToPage(0)
+                                  : null,
+                              icon: const Icon(Icons.first_page, size: 18),
+                              tooltip: 'Halaman pertama',
+                            ),
+                            IconButton(
+                              onPressed: _pageIndex > 0
+                                  ? () => _goToPage(_pageIndex - 1)
+                                  : null,
+                              icon: const Icon(Icons.chevron_left, size: 18),
+                              tooltip: 'Halaman sebelumnya',
+                            ),
+                            Text(
+                              '${_pageIndex + 1} / $_pageCount',
+                              style: labelStyle,
+                            ),
+                            IconButton(
+                              onPressed: _pageIndex < _pageCount - 1
+                                  ? () => _goToPage(_pageIndex + 1)
+                                  : null,
+                              icon: const Icon(Icons.chevron_right, size: 18),
+                              tooltip: 'Halaman berikutnya',
+                            ),
+                            IconButton(
+                              onPressed: _pageIndex < _pageCount - 1
+                                  ? () => _goToPage(_pageCount - 1)
+                                  : null,
+                              icon: const Icon(Icons.last_page, size: 18),
+                              tooltip: 'Halaman terakhir',
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${_pageIndex + 1} / $_pageCount',
-                          style: labelStyle,
-                        ),
-                        IconButton(
-                          onPressed: _pageIndex < _pageCount - 1
-                              ? () => _goToPage(_pageIndex + 1)
-                              : null,
-                          icon: const Icon(Icons.chevron_right, size: 18),
-                          tooltip: 'Halaman berikutnya',
-                        ),
-                        IconButton(
-                          onPressed: _pageIndex < _pageCount - 1
-                              ? () => _goToPage(_pageCount - 1)
-                              : null,
-                          icon: const Icon(Icons.last_page, size: 18),
-                          tooltip: 'Halaman terakhir',
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

@@ -1,5 +1,10 @@
 # DECISIONS
 
+## v0.5.2-alpha
+
+- Grid SLA: tinggi baris = `cellWidth / aspect terkecil` di baris tersebut, diskalakan agar total tidak melebihi area A4. Foto portrait tidak lagi mengecil; tetap `BoxFit.contain`. Tepat 2 foto: sisa tinggi halaman dibagi atas/bawah agar baris center.
+- Preview: kontrol dikeluarkan dari overlay kertas menjadi dua band (atas/bawah) di canvas abu; `Column` dengan `Expanded` untuk kertas. `_showControls()` di-call saat pointer/zoom/pindah halaman dan Timer 3 detik menyembunyikan kontrol; `IgnorePointer` saat tersembunyi.
+
 ## v0.5.1-alpha
 
 - Update checker tidak bisa dipanggil dari `App.build` karena `context`-nya berada di atas `MaterialApp`/`Navigator`, sehingga `showDialog` gagal dan error-nya tertelan `catch`. Sekarang dipanggil dari `HomePage.initState` (context sudah di dalam Navigator) dengan penanda sekali per sesi di `update_service.dart`. Tombol manual **Cek Update** di sidebar memakai `force: true`; kegagalan jaringan tetap silent dengan `debugPrint`.
