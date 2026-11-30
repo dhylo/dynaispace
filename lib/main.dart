@@ -3951,7 +3951,12 @@ bool isValidImageBytes(Uint8List bytes) {
       bytes[11] == 0x50) {
     return true; // WEBP
   }
-  return false;
+  // Format lain yang didukung package `image` (mis. BMP) tetap dianggap valid.
+  try {
+    return img.decodeImage(bytes) != null;
+  } catch (_) {
+    return false;
+  }
 }
 
 class ImageStorage {
@@ -5712,6 +5717,12 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                 label: const Text('Paste (Ctrl+V)'),
                               ),
                             ),
+                            const SizedBox(width: 4),
+                            IconButton(
+                              onPressed: _showRecoverPhotos,
+                              icon: const Icon(Icons.restore, size: 18),
+                              tooltip: 'Pulihkan Foto',
+                            ),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -5736,6 +5747,146 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
         ),
       ),
     );
+  }
+
+  Future<List<String>> _orphanImageHashes() async {
+    final dir = await getApplicationSupportDirectory();
+    final imagesDir = Directory(p.join(dir.path, 'images'));
+    if (!await imagesDir.exists()) return [];
+    if (!mounted) return [];
+
+    final store = StoreScope.of(context);
+    final referenced = <String>{..._allSlaHashes()};
+    for (final item in store.inspections) {
+      referenced.addAll(item.images);
+      if (item.compositeImage.isNotEmpty) referenced.add(item.compositeImage);
+    }
+    for (final item in store.slaEvidences) {
+      for (final point in item.points) {
+        referenced.addAll(point.fotos);
+      }
+    }
+
+    return imagesDir
+        .listSync()
+        .whereType<File>()
+        .map((file) => p.basenameWithoutExtension(file.path))
+        .where(
+          (hash) =>
+              RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) &&
+              !referenced.contains(hash),
+        )
+        .toList()
+      ..sort();
+  }
+
+  Future<void> _showRecoverPhotos() async {
+    final dir = await getApplicationSupportDirectory();
+    final orphans = await _orphanImageHashes();
+    if (!mounted) return;
+    if (orphans.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tidak ada foto yang bisa dipulihkan')),
+      );
+      return;
+    }
+
+    var target = _activePointIndex ?? 0;
+    final selected = <String>{};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text('Pulihkan Foto'),
+          content: SizedBox(
+            width: 600,
+            height: 420,
+            child: Column(
+              children: [
+                DropdownButtonFormField<int>(
+                  initialValue: target,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Point tujuan'),
+                  items: [
+                    for (var i = 0; i < _evidence.points.length; i++)
+                      DropdownMenuItem<int>(
+                        value: i,
+                        child: Text(
+                          'POINT ${i + 1} : ${_evidence.points[i].judul}',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialog(() => target = value);
+                  },
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: GridView.builder(
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 120,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                    ),
+                    itemCount: orphans.length,
+                    itemBuilder: (ctx, i) {
+                      final hash = orphans[i];
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.file(
+                              File(p.join(dir.path, 'images', '$hash.png')),
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            child: Checkbox(
+                              value: selected.contains(hash),
+                              onChanged: (value) => setDialog(() {
+                                if (value == true) {
+                                  selected.add(hash);
+                                } else {
+                                  selected.remove(hash);
+                                }
+                              }),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Pulihkan'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true || selected.isEmpty || !mounted) return;
+    final point = _evidence.points[target];
+    final room = 12 - point.fotos.length;
+    if (room <= 0) return;
+    setState(() {
+      point.fotos.addAll(selected.take(room));
+      _markDirty();
+    });
   }
 
   Set<String> _allSlaHashes() => {
@@ -6428,30 +6579,17 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
 
     final points = widget.data.points;
     final photosByPoint = <List<Uint8List>>[];
-    final invalidHashes = <String>{};
     for (final p in points) {
       final bytes = <Uint8List>[];
       if (!p.noActivity && p.fotos.isNotEmpty) {
         for (final hash in p.fotos) {
           final data = await ImageStorage.loadImage(hash);
-          if (isValidImageBytes(data)) {
-            bytes.add(data);
-          } else if (data.isNotEmpty) {
-            invalidHashes.add(hash);
-          }
+          // Foto tidak valid hanya dilewati saat render. Data user tidak
+          // diubah atau dihapus hanya karena membuka PDF.
+          if (isValidImageBytes(data)) bytes.add(data);
         }
       }
       photosByPoint.add(bytes);
-    }
-
-    if (invalidHashes.isNotEmpty) {
-      for (final p in points) {
-        p.fotos.removeWhere((hash) => invalidHashes.contains(hash));
-      }
-      for (final hash in invalidHashes) {
-        await ImageStorage.deleteImage(hash);
-      }
-      if (mounted) await StoreScope.of(context).saveAll();
     }
 
     // Susun halaman: point berfoto selalu halaman baru (foto > 6 lanjut di
