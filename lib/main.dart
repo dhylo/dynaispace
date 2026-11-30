@@ -4069,7 +4069,11 @@ Future<String> rotatePhotoHash(String hash, int degrees) async {
   final decoded = img.decodeImage(bytes);
   if (decoded == null) return hash;
   final rotated = img.copyRotate(decoded, angle: degrees);
-  return ImageStorage.saveImage(base64Encode(img.encodePng(rotated)));
+  // JPEG kualitas tinggi lebih aman dibaca Flutter daripada PNG hasil
+  // package `image` (yang pernah membuat thumbnail rusak setelah rotasi).
+  return ImageStorage.saveImage(
+    base64Encode(img.encodeJpg(rotated, quality: 95)),
+  );
 }
 
 // Hapus hash lama hanya jika tidak dipakai di data tersimpan/form lain.
@@ -4294,7 +4298,13 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
       heights.add(height);
     } else {
       rowWidths.add(List<double>.filled(group.length, 259));
-      heights.add(remaining.clamp(80.0, 600.0));
+      final smallestAspect = group
+          .map((i) => aspectOf(providers[i]))
+          .reduce((a, b) => a < b ? a : b);
+      final natural = 259 / smallestAspect;
+      heights.add(
+        (natural > remaining ? remaining : natural).clamp(80.0, 600.0),
+      );
     }
   }
 
@@ -6696,6 +6706,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
               );
               if (block.noActivity) hasNoActivity = true;
               if (block.photos.isNotEmpty) {
+                children.add(pw.SizedBox(height: 10));
                 children.add(buildSlaPhotoGridWidget(block.photos));
               }
             }

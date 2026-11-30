@@ -2,6 +2,8 @@
 
 ## v0.5.2-alpha
 
+- Grid SLA final: gap horizontal & vertikal 5 pt; header ke foto diberi spacer eksplisit 10 pt. Tinggi baris terakhir = `259 / smallestAspect` (4:3 = 194 pt, portrait lebih tinggi), clamped ke sisa ruang halaman — tidak lagi memakai seluruh sisa ruang untuk foto landscape.
+- `rotatePhotoHash()` kini memakai `img.encodeJpg(quality: 95)` menggantikan `encodePng`, karena PNG hasil `image` package membuat thumbnail Flutter rusak setelah rotasi/update.
 - Spacer center baris terakhir dihapus — aturan gap 5 pt berlaku untuk semua baris.
 - Watermark tertutup karena `Container` abu digambar setelahnya. Sekarang urutan Stack: background abu → watermark → GestureDetector transparan + kertas → loading → kontrol.
 - Auto-hide kontrol tidak lagi memakai `AnimatedOpacity+IgnorePointer` (menyebabkan `Failed to update ui::AXTree`), tapi `Visibility(visible, maintainState: true)`.

@@ -2,6 +2,9 @@
 
 ## v0.5.2-alpha
 
+- Aturan final grid SLA: gap kiri/kanan & atas/bawah 5 pt, kecuali header→foto 10 pt; baris terakhir memakai tinggi natural rasio (4:3 → 194 pt, portrait lebih tinggi) dibatasi sisa halaman.
+- Foto hasil rotasi disimpan sebagai JPEG quality 95 agar thumbnail tidak rusak setelah update.
+
 - Gap semua baris foto SLA kembali konsisten 5 pt (spacer center dihapus).
 - Watermark akhirnya tampil: background abu jadi layer paling bawah, watermark di atasnya. Kontrol auto-hide pakai `Visibility` agar tidak mengacaukan accessibility tree.
 
