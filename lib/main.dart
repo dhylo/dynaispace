@@ -864,7 +864,7 @@ class AppStore extends ChangeNotifier {
       if (img.startsWith('data:image') || img.length > 200) {
         // Base64 data - save to file
         final hash = await ImageStorage.saveImage(img);
-        migratedImages.add(hash);
+        if (hash.isNotEmpty) migratedImages.add(hash);
       } else {
         // Already a filename/hash
         migratedImages.add(img);
@@ -3412,7 +3412,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
       if (img.length != 64 || !RegExp(r'^[a-fA-F0-9]+$').hasMatch(img)) {
         // Not a hash, likely base64 or other
         try {
-          migrated.add(await ImageStorage.saveImage(img));
+          final hash = await ImageStorage.saveImage(img);
+          if (hash.isNotEmpty) migrated.add(hash);
         } catch (_) {
           migrated.add(img);
         }
@@ -3430,7 +3431,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
       // A malformed legacy value must not abort composite generation.
       try {
         if (legacyComposite!.startsWith('data:image')) {
-          source.add(await ImageStorage.saveImage(legacyComposite!));
+          final hash = await ImageStorage.saveImage(legacyComposite!);
+          if (hash.isNotEmpty) source.add(hash);
         } else {
           source.add(legacyComposite!);
         }
@@ -3443,6 +3445,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
   Future<void> _addImageBytes(Uint8List bytes) async {
     if (images.length >= 9) return;
     final hash = await ImageStorage.saveImage(base64Encode(bytes));
+    if (hash.isEmpty) return;
     setState(() {
       images.add(hash);
     });
@@ -3927,6 +3930,30 @@ void showInfo(BuildContext context, String text) {
   );
 }
 
+bool isValidImageBytes(Uint8List bytes) {
+  if (bytes.length < 8) return false;
+  if (bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4E &&
+      bytes[3] == 0x47) {
+    return true; // PNG
+  }
+  if (bytes[0] == 0xFF && bytes[1] == 0xD8) return true; // JPEG
+  if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) return true; // GIF
+  if (bytes.length > 11 &&
+      bytes[0] == 0x52 &&
+      bytes[1] == 0x49 &&
+      bytes[2] == 0x46 &&
+      bytes[3] == 0x46 &&
+      bytes[8] == 0x57 &&
+      bytes[9] == 0x45 &&
+      bytes[10] == 0x42 &&
+      bytes[11] == 0x50) {
+    return true; // WEBP
+  }
+  return false;
+}
+
 class ImageStorage {
   static Future<String> get _localPath async {
     final directory = await getApplicationSupportDirectory();
@@ -3942,6 +3969,7 @@ class ImageStorage {
 
   static Future<String> saveImage(String base64Data) async {
     final bytes = base64Decode(base64Data);
+    if (!isValidImageBytes(bytes)) return '';
     final hash = sha256.convert(bytes).toString();
     final file = await _localFile('$hash.png');
     if (!await file.exists()) {
@@ -4161,7 +4189,11 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
   const double headerReserve = 3 * 31.7 + 10;
   const double bottomReserve = 10;
 
-  final providers = [for (final bytes in photos) pw.MemoryImage(bytes)];
+  final providers = [
+    for (final bytes in photos)
+      if (isValidImageBytes(bytes)) pw.MemoryImage(bytes),
+  ];
+  if (providers.isEmpty) return pw.SizedBox();
 
   double aspectOf(pw.MemoryImage im) {
     final w = (im.width ?? im.height ?? 1).toDouble();
@@ -4171,8 +4203,8 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
   }
 
   final groups = <List<int>>[];
-  for (var start = 0; start < photos.length; start += 2) {
-    final end = start + 2 > photos.length ? photos.length : start + 2;
+  for (var start = 0; start < providers.length; start += 2) {
+    final end = start + 2 > providers.length ? providers.length : start + 2;
     groups.add(List<int>.generate(end - start, (k) => start + k));
   }
 
@@ -4250,7 +4282,7 @@ pw.Widget buildSlaPhotoGridWidget(List<Uint8List> photos) {
   }
 
   // Tepat 2 foto: baris di-center vertikal di sisa area halaman.
-  if (photos.length == 2) {
+  if (providers.length == 2) {
     final used = heights.fold<double>(0, (sum, height) => sum + height) +
         gap * (groups.length - 1);
     final free = ((availableHeight - used) / 2).clamp(0.0, 400.0).toDouble();
@@ -5743,6 +5775,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     final point = _evidence.points[pointIndex];
     if (point.noActivity || point.fotos.length >= 12 || bytes.isEmpty) return;
     final hash = await ImageStorage.saveImage(base64Encode(bytes));
+    if (hash.isEmpty) return;
     setState(() {
       point.fotos.add(hash);
       _markDirty();
@@ -6395,15 +6428,30 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
 
     final points = widget.data.points;
     final photosByPoint = <List<Uint8List>>[];
+    final invalidHashes = <String>{};
     for (final p in points) {
       final bytes = <Uint8List>[];
       if (!p.noActivity && p.fotos.isNotEmpty) {
         for (final hash in p.fotos) {
           final data = await ImageStorage.loadImage(hash);
-          if (data.isNotEmpty) bytes.add(data);
+          if (isValidImageBytes(data)) {
+            bytes.add(data);
+          } else if (data.isNotEmpty) {
+            invalidHashes.add(hash);
+          }
         }
       }
       photosByPoint.add(bytes);
+    }
+
+    if (invalidHashes.isNotEmpty) {
+      for (final p in points) {
+        p.fotos.removeWhere((hash) => invalidHashes.contains(hash));
+      }
+      for (final hash in invalidHashes) {
+        await ImageStorage.deleteImage(hash);
+      }
+      if (mounted) await StoreScope.of(context).saveAll();
     }
 
     // Susun halaman: point berfoto selalu halaman baru (foto > 6 lanjut di

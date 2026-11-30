@@ -2,6 +2,7 @@
 
 ## v0.5.2-alpha
 
+- Perbaikan foto rusak: byte bukan PNG/JPEG/GIF/WebP dilewati saat generate PDF (tidak lagi `PdfException: Unable to guess the image type`); hash rusak dihapus dari point SLA dan file dihapus, lalu data disimpan. `ImageStorage.saveImage` juga menolak byte bukan gambar.
 - Grid SLA memakai aturan lebar-penuh: area 523pt, gap 5pt; lebar tiap foto proporsional rasio sehingga satu baris penuh, tinggi mengikuti rasio. Jika total tinggi tidak muat, tinggi diskalakan turun dengan `contain` (tanpa crop/gepeng); foto portrait di baris akhir tetap di-center di selnya.
 - Preview: band kontrol dihapus, zoom/pagination floating + auto-hide + muncul saat hover. Watermark logo & brand di belakang kertas (desktop: PT. TAMESTI PALIKSSA SEJAHTERA, mobile: PT. TAPAS).
 - Grid foto SLA adaptif: tinggi tiap baris mengikuti foto paling portrait (tanpa crop, tetap contain); untuk tepat 2 foto baris di-center vertikal.
