@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'l10n/app_strings.dart';
 import 'version.dart';
 
 const _releasesUrl =
@@ -63,10 +64,10 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Update tersedia: $tag'),
+        title: Text('${tr('Update tersedia')}: $tag'),
         content: Text(
           notes.isEmpty
-              ? 'Versi baru sudah dirilis. Unduh dan install untuk memperbarui aplikasi.'
+              ? tr('Versi baru sudah dirilis. Unduh dan install untuk memperbarui aplikasi.')
               : notes,
           maxLines: 8,
           overflow: TextOverflow.ellipsis,
@@ -74,7 +75,7 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Nanti'),
+            child: Text(tr('Nanti')),
           ),
           FilledButton(
             onPressed: () async {
@@ -84,12 +85,13 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
               );
               if (!launched && ctx.mounted) {
                 ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(content: Text('Gagal membuka halaman unduh')),
+                  SnackBar(
+                      content: Text(tr('Gagal membuka halaman unduh'))),
                 );
               }
               if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text('Unduh'),
+            child: Text(tr('Unduh')),
           ),
         ],
       ),

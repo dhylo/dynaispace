@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
 import '../update_service.dart';
 import '../version.dart';
 import 'mac_tokens.dart';
@@ -59,56 +60,71 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
           ? MacMetrics.sidebarWidth
           : MacMetrics.sidebarCollapsedWidth,
       color: colors.surfaceContainerHighest,
-      padding: EdgeInsets.fromLTRB(_expanded ? 12 : 6, 16, _expanded ? 12 : 6, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _brandHeader(context),
-          const SizedBox(height: 14),
-          _newButton(context),
-          const SizedBox(height: 14),
-          if (_expanded) _label(context, 'Workspace'),
-          _item(context, 'Beranda', Icons.home_outlined, false),
-          _item(context, 'Projects', Icons.folder_outlined, true),
-          _item(context, 'Tasks', Icons.checklist_outlined, true),
-          _item(context, 'Documents', Icons.description_outlined, true),
-          const SizedBox(height: 12),
-          if (_expanded) _label(context, 'Work'),
-          _item(context, 'Inspeksi Bulanan', Icons.fact_check_outlined, false),
-          _item(context, 'Evidence SLA Bulanan', Icons.photo_library_outlined,
-              false),
-          const SizedBox(height: 12),
-          if (_expanded) _label(context, 'Intelligence'),
-          _item(context, 'Dynai AI', Icons.auto_awesome_outlined, true),
-          const SizedBox(height: 12),
-          if (_expanded) _label(context, 'System'),
-          _item(context, 'Pengaturan Master', Icons.settings_outlined, false),
-          _item(context, 'Verifikasi Dokumen', Icons.verified_user_outlined,
-              false),
-          const Spacer(),
-          _themeSwitch(context),
-          const SizedBox(height: 6),
-          _motionSwitch(context),
-          const SizedBox(height: 6),
-          if (_expanded)
-            Padding(
-              padding: const EdgeInsets.only(left: 10),
-              child: TextButton.icon(
-                onPressed: () => checkForUpdate(context, force: true),
-                icon: const Icon(Icons.system_update, size: 14),
-                label: const Text('Cek Update', style: TextStyle(fontSize: 11)),
+      padding: EdgeInsets.fromLTRB(_expanded ? 12 : 6, 12, _expanded ? 12 : 6, 10),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _brandHeader(context),
+            const SizedBox(height: 8),
+            _newButton(context),
+            const SizedBox(height: 8),
+            Flexible(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_expanded) _label(context, tr('Workspace')),
+                    _item(context, 'Beranda', Icons.home_outlined, false),
+                    _item(context, 'Projects', Icons.folder_outlined, true),
+                    _item(context, 'Tasks', Icons.checklist_outlined, true),
+                    _item(context, 'Documents',
+                        Icons.description_outlined, true),
+                    const SizedBox(height: 6),
+                    if (_expanded) _label(context, tr('Work')),
+                    _item(context, 'Inspeksi Bulanan',
+                        Icons.fact_check_outlined, false),
+                    _item(context, 'Evidence SLA Bulanan',
+                        Icons.photo_library_outlined, false),
+                    const SizedBox(height: 6),
+                    if (_expanded) _label(context, tr('Intelligence')),
+                    _item(context, 'Dynai AI', Icons.auto_awesome_outlined,
+                        true),
+                    const SizedBox(height: 6),
+                    if (_expanded) _label(context, tr('System')),
+                    _item(context, 'Pengaturan Master',
+                        Icons.settings_outlined, false),
+                    _item(context, 'Verifikasi Dokumen',
+                        Icons.verified_user_outlined, false),
+                  ],
+                ),
               ),
             ),
-          const SizedBox(height: 4),
-          if (_expanded)
-            Padding(
-              padding: const EdgeInsets.only(left: 10),
-              child: Text(
+            const SizedBox(height: 6),
+            _themeSwitch(context),
+            const SizedBox(height: 6),
+            _motionSwitch(context),
+            if (_expanded) ...[
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: TextButton.icon(
+                  onPressed: () => checkForUpdate(context, force: true),
+                  icon: const Icon(Icons.system_update, size: 14),
+                  label: Text(
+                    tr('Cek Update'),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                ),
+              ),
+              Text(
                 'v$appVersion · DynaiSpace',
                 style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
               ),
-            ),
-        ],
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -116,23 +132,23 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
   Widget _brandHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Row(
+      mainAxisSize: MainAxisSize.max,
       children: [
         Image.asset(
           'assets/images/dynaispace-logo-mark.png',
-          width: 28,
-          height: 28,
+          width: _expanded ? 28 : 20,
+          height: _expanded ? 28 : 20,
           fit: BoxFit.contain,
           errorBuilder: (_, _, _) => Icon(
             Icons.auto_awesome,
-            size: 24,
+            size: _expanded ? 24 : 18,
             color: colors.primary,
           ),
         ),
         if (_expanded) ...[
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
-              'DynaiSpace',
+            child: Text(tr('DynaiSpace'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -143,13 +159,15 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
             ),
           ),
         ],
-        const Spacer(),
+        if (!_expanded) const SizedBox(width: 2),
         IconButton(
-          tooltip: _expanded ? 'Ciutkan sidebar' : 'Luas sidebar',
+          tooltip: tr(_expanded ? 'Ciutkan sidebar' : 'Luas sidebar'),
           onPressed: () => setState(() => _expanded = !_expanded),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
           icon: Icon(
             _expanded ? Icons.chevron_left : Icons.chevron_right,
-            size: 18,
+            size: 16,
           ),
         ),
       ],
@@ -157,30 +175,35 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
   }
 
   Widget _newButton(BuildContext context) {
+    Future<void> openMenu() async {
+      final value = await showMenu<String>(
+        context: context,
+        position: const RelativeRect.fromLTRB(80, 110, 1000, 1000),
+        items: [
+          PopupMenuItem(
+              value: 'New Inspection', child: Text(tr('Inspeksi baru'))),
+          PopupMenuItem(value: 'New SLA', child: Text(tr('Evidence SLA baru'))),
+        ],
+      );
+      if (value != null && context.mounted) widget.onSelected(value);
+    }
+
     return SizedBox(
       width: double.infinity,
       height: 34,
-      child: FilledButton.icon(
-        onPressed: () async {
-          final value = await showMenu<String>(
-            context: context,
-            position: const RelativeRect.fromLTRB(80, 110, 1000, 1000),
-            items: const [
-              PopupMenuItem(value: 'New Inspection', child: Text('Inspeksi baru')),
-              PopupMenuItem(
-                  value: 'New SLA', child: Text('Evidence SLA baru')),
-            ],
-          );
-          if (value != null && context.mounted) widget.onSelected(value);
-        },
-        icon: const Icon(Icons.add, size: 16),
-        label: _expanded ? const Text('New', style: TextStyle(fontSize: 12)) :
-            const SizedBox.shrink(),
-        style: FilledButton.styleFrom(
-          padding: EdgeInsets.symmetric(horizontal: _expanded ? 12 : 0),
-          minimumSize: const Size(0, 34),
-        ),
-      ),
+      child: _expanded
+          ? FilledButton.icon(
+              onPressed: openMenu,
+              icon: const Icon(Icons.add, size: 16),
+              label: Text(tr('New'), style: const TextStyle(fontSize: 12)),
+            )
+          : IconButton(
+              tooltip: tr('Buat baru'),
+              onPressed: openMenu,
+              icon: const Icon(Icons.add, size: 18),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            ),
     );
   }
 
@@ -205,12 +228,12 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Tooltip(
-        message: comingSoon ? '$title · coming soon' : title,
+        message: comingSoon ? '${tr(title)} · coming soon' : tr(title),
         child: InkWell(
           onTap: () {
             if (comingSoon) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('$title akan segera hadir.')),
+                SnackBar(content: Text(tr('$title akan segera hadir.'))),
               );
               return;
             }
@@ -235,7 +258,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      title,
+                      tr(title),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -253,8 +276,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                         color: colors.primary.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Text(
-                        'soon',
+                      child: Text(tr('soon'),
                         style: TextStyle(
                           color: colors.primary,
                           fontSize: 8,
@@ -279,10 +301,10 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_expanded)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
               child: Text(
-                'Tampilan',
+                tr('Tampilan'),
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
@@ -344,6 +366,19 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
 
   Widget _motionSwitch(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (!_expanded) {
+      return IconButton(
+        tooltip: tr('Motion minimal'),
+        onPressed: () =>
+            widget.onReducedMotionChanged?.call(!widget.reducedMotion),
+        icon: Icon(
+          widget.reducedMotion
+              ? Icons.motion_photos_off_outlined
+              : Icons.animation_outlined,
+          size: 16,
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
       child: InkWell(
@@ -370,7 +405,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    'Motion minimal',
+                    tr('Motion minimal'),
                     style: TextStyle(fontSize: 11, color: colors.onSurface),
                   ),
                 ),

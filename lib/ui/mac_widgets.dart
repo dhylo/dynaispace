@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/app_strings.dart';
 import 'mac_tokens.dart';
 import 'dynai_sidebar.dart';
 
@@ -115,7 +116,7 @@ class MacToolbar extends StatelessWidget implements PreferredSizeWidget {
               IconButton(
                 onPressed: () => Navigator.maybePop(context),
                 icon: const Icon(Icons.chevron_left, size: 20),
-                tooltip: 'Kembali',
+                tooltip: tr('Kembali'),
               ),
             if (leading != null || Navigator.canPop(context))
               const SizedBox(width: 8),

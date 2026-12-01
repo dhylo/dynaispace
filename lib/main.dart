@@ -23,6 +23,7 @@ import 'package:pasteboard/pasteboard.dart';
 
 import 'package:qr_flutter/qr_flutter.dart';
 
+import 'l10n/app_strings.dart';
 import 'ui/mac_theme.dart';
 import 'ui/mac_tokens.dart';
 import 'ui/mac_widgets.dart';
@@ -235,24 +236,32 @@ class App extends StatelessWidget {
         onReducedMotionChanged: store.setReducedMotion,
         child: StoreScope(
           store: store,
-          child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            title: 'DynaiSpace',
-            scrollBehavior: const _MacScrollBehavior(),
-            theme: macLightTheme(),
-            darkTheme: macDarkTheme(),
-            themeMode: store.themeMode,
-            home: const HomePage(),
-            builder: (context, child) => Stack(
-              children: [
-                child ?? const SizedBox.shrink(),
-                ValueListenableBuilder<int>(
-                  valueListenable: store.busy,
-                  builder: (context, count, _) => count > 0
-                      ? const Positioned.fill(child: _BusyOverlay())
-                      : const SizedBox.shrink(),
-                ),
+          child: LocaleScope(
+            locale: store.locale,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              title: 'DynaiSpace',
+              locale: AppLocale.flutterLocale,
+              supportedLocales: const [
+                Locale('id', 'ID'),
+                Locale('en', 'US'),
               ],
+              scrollBehavior: const _MacScrollBehavior(),
+              theme: macLightTheme(),
+              darkTheme: macDarkTheme(),
+              themeMode: store.themeMode,
+              home: const HomePage(),
+              builder: (context, child) => Stack(
+                children: [
+                  child ?? const SizedBox.shrink(),
+                  ValueListenableBuilder<int>(
+                    valueListenable: store.busy,
+                    builder: (context, count, _) => count > 0
+                        ? const Positioned.fill(child: _BusyOverlay())
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -291,8 +300,7 @@ class _BusyOverlay extends StatelessWidget {
                 child: CircularProgressIndicator(strokeWidth: 2.5),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Memproses...',
+              Text(tr('Memproses...'),
                 style: TextStyle(fontSize: 13, color: colors.onSurface),
               ),
             ],
@@ -693,6 +701,7 @@ class AppStore extends ChangeNotifier {
   List<SlaEvidence> slaEvidences = [];
   String companyName = 'PT. TAMESTI PALIKSSA SEJAHTERA';
   ThemeMode themeMode = ThemeMode.system;
+  String locale = 'id';
   bool reducedMotion = false;
   final ValueNotifier<int> busy = ValueNotifier<int>(0);
   bool get isBusy => busy.value > 0;
@@ -770,6 +779,15 @@ class AppStore extends ChangeNotifier {
       _ => ThemeMode.system,
     };
     reducedMotion = prefs.getBool('reducedMotion') ?? false;
+    locale = prefs.getString('locale') ?? 'id';
+    AppLocale.current = locale;
+  }
+
+  Future<void> setLocale(String value) async {
+    locale = value == 'en' ? 'en' : 'id';
+    AppLocale.current = locale;
+    await prefs.setString('locale', locale);
+    notifyListeners();
   }
 
   Future<void> setReducedMotion(bool value) async {
@@ -949,10 +967,10 @@ class _HomePageState extends State<HomePage> {
     final value = await showMenu<String>(
       context: context,
       position: const RelativeRect.fromLTRB(80, 180, 1000, 1000),
-      items: const [
-        PopupMenuItem(value: 'New Inspection', child: Text('Inspeksi baru')),
+      items: [
+        PopupMenuItem(value: 'New Inspection', child: Text(tr('Inspeksi baru'))),
         PopupMenuItem(
-            value: 'New SLA', child: Text('Evidence SLA baru')),
+            value: 'New SLA', child: Text(tr('Evidence SLA baru'))),
       ],
     );
     if (value != null && context.mounted) _navigateMacMenu(context, value);
@@ -1002,8 +1020,8 @@ class _HomePageState extends State<HomePage> {
       body: MacShell(
         selected: 'Beranda',
         onSelected: (value) => _navigateMacMenu(context, value),
-        title: 'Beranda',
-        subtitle: 'DynaiSpace · Everything works better together.',
+        title: tr('Beranda'),
+        subtitle: tr('DynaiSpace · Everything works better together.'),
         child: _HomeWorkspace(
           greeting: _greeting(),
           recent: recent,
@@ -1099,8 +1117,7 @@ class _HomeWorkspace extends StatelessWidget {
                     _FadeSlideIn(
                       index: 2,
                       animate: animate,
-                      child: Text(
-                        'Your space. Your momentum.',
+                      child: Text(tr('Your space. Your momentum.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 32,
@@ -1114,8 +1131,7 @@ class _HomeWorkspace extends StatelessWidget {
                     _FadeSlideIn(
                       index: 3,
                       animate: animate,
-                      child: Text(
-                        'A connected space for your projects, work, documents, and ideas.',
+                      child: Text(tr('A connected space for your projects, work, documents, and ideas.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
@@ -1135,18 +1151,18 @@ class _HomeWorkspace extends StatelessWidget {
                           FilledButton.icon(
                             onPressed: onCreate,
                             icon: const Icon(Icons.add, size: 17),
-                            label: const Text('Create new'),
+                            label: Text(tr('Create new')),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => ScaffoldMessenger.of(context)
                                 .showSnackBar(
-                              const SnackBar(
-                                content: Text('Dynai AI akan segera hadir.'),
+                              SnackBar(
+                                content: Text(tr('Dynai AI akan segera hadir.')),
                               ),
                             ),
                             icon: const Icon(Icons.auto_awesome_outlined,
                                 size: 17),
-                            label: const Text('Ask Dynai AI · coming soon'),
+                            label: Text(tr('Ask Dynai AI · coming soon')),
                           ),
                         ],
                       ),
@@ -1160,8 +1176,7 @@ class _HomeWorkspace extends StatelessWidget {
                           Icon(Icons.history,
                               size: 16, color: colors.onSurfaceVariant),
                           const SizedBox(width: 8),
-                          Text(
-                            'Recent work',
+                          Text(tr('Recent work'),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -1185,8 +1200,7 @@ class _HomeWorkspace extends StatelessWidget {
                                 BorderRadius.circular(MacMetrics.cardRadius),
                             border: Border.all(color: colors.outlineVariant),
                           ),
-                          child: Text(
-                            'Belum ada aktivitas. Mulai dengan membuat laporan atau evidence baru.',
+                          child: Text(tr('Belum ada aktivitas. Mulai dengan membuat laporan atau evidence baru.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                                 fontSize: 13, color: colors.onSurfaceVariant),
@@ -1211,7 +1225,7 @@ class _HomeWorkspace extends StatelessWidget {
                             child: OutlinedButton.icon(
                               onPressed: onOpenInspection,
                               icon: const Icon(Icons.fact_check_outlined),
-                              label: const Text('Work Reports'),
+                              label: Text(tr('Work Reports')),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -1219,7 +1233,7 @@ class _HomeWorkspace extends StatelessWidget {
                             child: OutlinedButton.icon(
                               onPressed: onOpenSla,
                               icon: const Icon(Icons.photo_library_outlined),
-                              label: const Text('SLA Evidence'),
+                              label: Text(tr('SLA Evidence')),
                             ),
                           ),
                         ],
@@ -1421,7 +1435,7 @@ class MasterPage extends StatelessWidget {
           children: [
             const SizedBox(height: 8),
             MacSection(
-              title: 'Master Data',
+              title: tr('Master Data'),
               child: Column(
                 children: [
                   MasterTile('Master Unit', Icons.business, () {
@@ -1544,12 +1558,12 @@ class LocationPage extends StatelessWidget {
     return MacScaffold(
       selected: 'Pengaturan Master',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Master Lokasi',
+      title: tr('Master Lokasi'),
       actions: [
         FilledButton.icon(
           onPressed: () => editLocation(context),
           icon: const Icon(Icons.add, size: 16),
-          label: const Text('Tambah Lokasi'),
+          label: Text(tr('Tambah Lokasi')),
         ),
         const SizedBox(width: 8),
       ],
@@ -1624,12 +1638,12 @@ class _LocationDialogState extends State<_LocationDialog> {
       content: TextField(
         controller: _controller,
         autofocus: true,
-        decoration: const InputDecoration(labelText: 'Nama lokasi'),
+        decoration: InputDecoration(labelText: tr('Nama lokasi')),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
         FilledButton(
           onPressed: () {
@@ -1642,7 +1656,7 @@ class _LocationDialogState extends State<_LocationDialog> {
               ),
             );
           },
-          child: const Text('Simpan'),
+          child: Text(tr('Simpan')),
         ),
       ],
     );
@@ -1712,19 +1726,19 @@ class UnitPage extends StatelessWidget {
     return MacScaffold(
       selected: 'Pengaturan Master',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Master Unit',
-      subtitle: 'Kelola unit berdasarkan lokasi',
+      title: tr('Master Unit'),
+      subtitle: tr('Kelola unit berdasarkan lokasi'),
       actions: [
         OutlinedButton.icon(
           onPressed: () => seedUnits(context),
           icon: const Icon(Icons.download_done_outlined, size: 16),
-          label: const Text('Isi Data Master'),
+          label: Text(tr('Isi Data Master')),
         ),
         const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: () => editUnit(context),
           icon: const Icon(Icons.add, size: 16),
-          label: const Text('Tambah Unit'),
+          label: Text(tr('Tambah Unit')),
         ),
         const SizedBox(width: 8),
       ],
@@ -1767,8 +1781,8 @@ class UnitPage extends StatelessWidget {
                     ),
                     children: units.isEmpty
                         ? [
-                            const ListTile(
-                              title: Text('Belum ada unit di lokasi ini'),
+                            ListTile(
+                              title: Text(tr('Belum ada unit di lokasi ini')),
                             ),
                           ]
                         : units
@@ -1872,7 +1886,7 @@ class _UnitPickerDialogState extends State<_UnitPickerDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Pilih Unit / Lokasi'),
+      title: Text(tr('Pilih Unit / Lokasi')),
       content: SizedBox(
         width: 520,
         height: 480,
@@ -1882,15 +1896,15 @@ class _UnitPickerDialogState extends State<_UnitPickerDialog> {
               controller: _controller,
               autofocus: true,
               onChanged: _filter,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Cari unit atau lokasi...',
+                hintText: tr('Cari unit atau lokasi...'),
               ),
             ),
             const SizedBox(height: 12),
             Expanded(
               child: _filtered.isEmpty
-                  ? const Center(child: Text('Unit tidak ditemukan.'))
+                  ? Center(child: Text(tr('Unit tidak ditemukan.')))
                   : ListView.separated(
                       itemCount: _filtered.length,
                       separatorBuilder: (_, _) => const Divider(height: 1),
@@ -1921,7 +1935,7 @@ class _UnitPickerDialogState extends State<_UnitPickerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
       ],
     );
@@ -1981,7 +1995,7 @@ class _UnitDialogState extends State<_UnitDialog> {
             TextField(
               controller: widget.name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Nama unit'),
+              decoration: InputDecoration(labelText: tr('Nama unit')),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
@@ -1989,7 +2003,7 @@ class _UnitDialogState extends State<_UnitDialog> {
                   widget.locations.any((item) => item.id == locationId)
                   ? locationId
                   : null,
-              decoration: const InputDecoration(labelText: 'Lokasi'),
+              decoration: InputDecoration(labelText: tr('Lokasi')),
               items: widget.locations
                   .map(
                     (item) => DropdownMenuItem(
@@ -2006,7 +2020,7 @@ class _UnitDialogState extends State<_UnitDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
         FilledButton(
           onPressed: () {
@@ -2022,7 +2036,7 @@ class _UnitDialogState extends State<_UnitDialog> {
               ),
             );
           },
-          child: const Text('Simpan'),
+          child: Text(tr('Simpan')),
         ),
       ],
     );
@@ -2038,13 +2052,13 @@ class PicPage extends StatelessWidget {
     return MacScaffold(
       selected: 'Pengaturan Master',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Master PIC',
-      subtitle: 'PIC penanggung jawab temuan inspeksi',
+      title: tr('Master PIC'),
+      subtitle: tr('PIC penanggung jawab temuan inspeksi'),
       actions: [
         FilledButton.icon(
           onPressed: () => editPic(context),
           icon: const Icon(Icons.add, size: 16),
-          label: const Text('Tambah PIC'),
+          label: Text(tr('Tambah PIC')),
         ),
         const SizedBox(width: 8),
       ],
@@ -2107,7 +2121,7 @@ class PicPage extends StatelessWidget {
                         IconButton(
                           onPressed: () => editPic(context, value: person),
                           icon: const Icon(Icons.edit_outlined, size: 20),
-                          tooltip: 'Edit PIC',
+                          tooltip: tr('Edit PIC'),
                         ),
                         IconButton(
                           onPressed: () => deleteConfirm(
@@ -2120,7 +2134,7 @@ class PicPage extends StatelessWidget {
                             color: MacColors.danger,
                             size: 20,
                           ),
-                          tooltip: 'Hapus PIC',
+                          tooltip: tr('Hapus PIC'),
                         ),
                       ],
                     ),
@@ -2175,12 +2189,12 @@ class _PicDialogState extends State<_PicDialog> {
             TextField(
               controller: widget.name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Nama PIC'),
+              decoration: InputDecoration(labelText: tr('Nama PIC')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: widget.position,
-              decoration: const InputDecoration(labelText: 'Jabatan / Divisi'),
+              decoration: InputDecoration(labelText: tr('Jabatan / Divisi')),
             ),
           ],
         ),
@@ -2188,7 +2202,7 @@ class _PicDialogState extends State<_PicDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
         FilledButton(
           onPressed: () {
@@ -2204,7 +2218,7 @@ class _PicDialogState extends State<_PicDialog> {
               ),
             );
           },
-          child: const Text('Simpan'),
+          child: Text(tr('Simpan')),
         ),
       ],
     );
@@ -2220,13 +2234,13 @@ class StaffPage extends StatelessWidget {
     return MacScaffold(
       selected: 'Pengaturan Master',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Master Penanda Tangan',
-      subtitle: 'Penanda tangan laporan dan TTD digital',
+      title: tr('Master Penanda Tangan'),
+      subtitle: tr('Penanda tangan laporan dan TTD digital'),
       actions: [
         FilledButton.icon(
           onPressed: () => editStaff(context),
           icon: const Icon(Icons.add, size: 16),
-          label: const Text('Tambah'),
+          label: Text(tr('Tambah')),
         ),
         const SizedBox(width: 8),
       ],
@@ -2319,7 +2333,7 @@ class StaffPage extends StatelessWidget {
                             color: MacColors.accent,
                             size: 20,
                           ),
-                          tooltip: 'Tampilkan QR Verifikasi',
+                          tooltip: tr('Tampilkan QR Verifikasi'),
                         ),
                         IconButton(
                           onPressed: () => editStaff(context, value: person),
@@ -2352,22 +2366,21 @@ Future<void> showVerificationDialog(BuildContext context) async {
   await showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Verifikasi TTD Digital'),
+      title: Text(tr('Verifikasi TTD Digital')),
       content: SizedBox(
         width: 450,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Tempel teks dari hasil scan QR TTD untuk memverifikasi keaslian dokumen.',
+            Text(tr('Tempel teks dari hasil scan QR TTD untuk memverifikasi keaslian dokumen.'),
               style: TextStyle(fontSize: 13),
             ),
             const SizedBox(height: 16),
             TextField(
               controller: controller,
               maxLines: 8,
-              decoration: const InputDecoration(
-                hintText: 'Paste data QR di sini...',
+              decoration: InputDecoration(
+                hintText: tr('Paste data QR di sini...'),
                 border: OutlineInputBorder(),
               ),
               style: const TextStyle(fontSize: 11, fontFamily: 'monospace'),
@@ -2378,7 +2391,7 @@ Future<void> showVerificationDialog(BuildContext context) async {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Tutup'),
+          child: Text(tr('Tutup')),
         ),
         FilledButton(
           onPressed: () {
@@ -2418,18 +2431,16 @@ Future<void> showVerificationDialog(BuildContext context) async {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (isValid)
-                      const Text(
-                        'Dokumen ini ditandatangani secara digital oleh aplikasi resmi.',
+                      Text(tr('Dokumen ini ditandatangani secara digital oleh aplikasi resmi.'),
                       )
                     else
-                      const Text(
-                        'Peringatan: Sertifikat penanda tangan tidak dikenali atau dokumen mungkin palsu.',
+                      Text(tr('Peringatan: Sertifikat penanda tangan tidak dikenali atau dokumen mungkin palsu.'),
                       ),
                     const Divider(height: 24),
-                    Text('Nama: ${data['Nama'] ?? '-'}'),
-                    Text('Jabatan: ${data['Jabatan'] ?? '-'}'),
-                    Text('Unit: ${data['Unit'] ?? '-'}'),
-                    Text('Tanggal: ${data['Tanggal'] ?? '-'}'),
+                    Text('${tr('Nama')}: ${data['Nama'] ?? '-'}'),
+                    Text('${tr('Jabatan')}: ${data['Jabatan'] ?? '-'}'),
+                    Text('${tr('Unit')}: ${data['Unit'] ?? '-'}'),
+                    Text('${tr('Tanggal')}: ${data['Tanggal'] ?? '-'}'),
                     const SizedBox(height: 8),
                     Text(
                       'Hash TTD: ${data['SHA256'] ?? '-'}',
@@ -2440,13 +2451,13 @@ Future<void> showVerificationDialog(BuildContext context) async {
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx2),
-                    child: const Text('OK'),
+                    child: Text(tr('OK')),
                   ),
                 ],
               ),
             );
           },
-          child: const Text('Verifikasi'),
+          child: Text(tr('Verifikasi')),
         ),
       ],
     ),
@@ -2502,8 +2513,7 @@ Future<void> showStaffQr(
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Scan QR ini untuk memverifikasi identitas penanda tangan.',
+            Text(tr('Scan QR ini untuk memverifikasi identitas penanda tangan.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12),
             ),
@@ -2514,13 +2524,13 @@ Future<void> showStaffQr(
         TextButton(
           onPressed: () {
             Clipboard.setData(ClipboardData(text: qrPayload));
-            showAppSnack(context, 'Teks verifikasi disalin');
+            showAppSnack(context, tr('Teks verifikasi disalin'));
           },
-          child: const Text('Salin Teks'),
+          child: Text(tr('Salin Teks')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Tutup'),
+          child: Text(tr('Tutup')),
         ),
       ],
     ),
@@ -2594,18 +2604,17 @@ class _StaffDialogState extends State<_StaffDialog> {
             TextField(
               controller: widget.name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Nama PIC'),
+              decoration: InputDecoration(labelText: tr('Nama PIC')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: widget.position,
-              decoration: const InputDecoration(labelText: 'Jabatan'),
+              decoration: InputDecoration(labelText: tr('Jabatan')),
             ),
             const SizedBox(height: 12),
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
-              child: Text(
-                'Tanda Tangan:',
+              child: Text(tr('Tanda Tangan:'),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
             ),
@@ -2631,7 +2640,7 @@ class _StaffDialogState extends State<_StaffDialog> {
                 OutlinedButton.icon(
                   onPressed: pickSignature,
                   icon: const Icon(Icons.upload_file, size: 16),
-                  label: const Text('Upload'),
+                  label: Text(tr('Upload')),
                 ),
                 if (signature != null)
                   IconButton(
@@ -2650,7 +2659,7 @@ class _StaffDialogState extends State<_StaffDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
         FilledButton(
           onPressed: () {
@@ -2667,7 +2676,7 @@ class _StaffDialogState extends State<_StaffDialog> {
               ),
             );
           },
-          child: const Text('Simpan'),
+          child: Text(tr('Simpan')),
         ),
       ],
     );
@@ -2701,30 +2710,51 @@ class _SettingsPageState extends State<SettingsPage> {
     return MacScaffold(
       selected: 'Pengaturan Master',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Pengaturan Umum',
-      body: Padding(
+      title: tr('Pengaturan Umum'),
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 650),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Nama perusahaan',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Text(
+                tr('Nama perusahaan'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               TextField(controller: company),
+              const SizedBox(height: 24),
+              Text(
+                tr('Bahasa aplikasi'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: store.locale,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  helperText: tr('Pilih bahasa yang digunakan antarmuka aplikasi.'),
+                ),
+                items: [
+                  DropdownMenuItem(
+                      value: 'id', child: Text(tr('Bahasa Indonesia'))),
+                  DropdownMenuItem(value: 'en', child: Text(tr('English'))),
+                ],
+                onChanged: (value) {
+                  if (value != null) store.setLocale(value);
+                },
+              ),
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () async {
                   await store.saveCompany(company.text);
                   if (context.mounted) {
-                    showAppSnack(context, 'Pengaturan tersimpan');
+                    showAppSnack(context, tr('Pengaturan tersimpan'));
                   }
                 },
                 icon: const Icon(Icons.save),
-                label: const Text('Simpan'),
+                label: Text(tr('Simpan')),
               ),
             ],
           ),
@@ -2797,7 +2827,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
 
     void addInspection() {
       if (store.units.isEmpty) {
-        showInfo(context, 'Tambah unit terlebih dahulu di Pengaturan Master.');
+        showInfo(context, tr('Tambah unit terlebih dahulu di Pengaturan Master.'));
         return;
       }
       final inspection = Inspection(
@@ -2816,12 +2846,12 @@ class _InspectionListPageState extends State<InspectionListPage> {
     return MacScaffold(
       selected: 'Inspeksi Bulanan',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Inspeksi Bulanan',
+      title: tr('Inspeksi Bulanan'),
       actions: [
         FilledButton.icon(
           onPressed: addInspection,
           icon: const Icon(Icons.add, size: 16),
-          label: const Text('Tambah'),
+          label: Text(tr('Tambah')),
         ),
         const SizedBox(width: 8),
       ],
@@ -2833,9 +2863,9 @@ class _InspectionListPageState extends State<InspectionListPage> {
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < 760;
                 final searchField = TextField(
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     prefixIcon: Icon(Icons.search, size: 17),
-                    hintText: 'Cari unit/lokasi/tanggal...',
+                    hintText: tr('Cari unit/lokasi/tanggal...'),
                   ),
                   onChanged: (value) => setState(() {
                     query = value;
@@ -2845,14 +2875,14 @@ class _InspectionListPageState extends State<InspectionListPage> {
                 final periodField = DropdownButtonFormField<String>(
                   isExpanded: true,
                   initialValue: selectedPeriod,
-                  decoration: const InputDecoration(
-                    labelText: 'Periode',
+                  decoration: InputDecoration(
+                    labelText: tr('Periode'),
                     prefixIcon: Icon(Icons.calendar_month_outlined, size: 17),
                   ),
                   items: [
-                    const DropdownMenuItem(
+                    DropdownMenuItem(
                       value: 'all',
-                      child: Text('Semua periode'),
+                      child: Text(tr('Semua periode')),
                     ),
                     ...periods.map(
                       (value) => DropdownMenuItem(
@@ -2988,7 +3018,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                               ),
                               const SizedBox(width: 4),
                               IconButton(
-                                tooltip: 'Lihat PDF',
+                                tooltip: tr('Lihat PDF'),
                                 onPressed: () => openPdf(context, item),
                                 icon: const Icon(
                                   Icons.picture_as_pdf_outlined,
@@ -2997,7 +3027,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                 ),
                               ),
                               IconButton(
-                                tooltip: 'Edit',
+                                tooltip: tr('Edit'),
                                 onPressed: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -3008,7 +3038,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                 icon: const Icon(Icons.edit_outlined, size: 20),
                               ),
                               IconButton(
-                                tooltip: 'Hapus',
+                                tooltip: tr('Hapus'),
                                 onPressed: () => deleteConfirm(
                                   context,
                                   'inspeksi ini',
@@ -3115,7 +3145,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
 
   Future<bool> saveFormData() async {
     if (data.unitId.isEmpty) {
-      showInfo(context, 'Pilih unit terlebih dahulu.');
+      showInfo(context, tr('Pilih unit terlebih dahulu.'));
       return false;
     }
     // Data sudah di-clone, hanya update field jika berubah
@@ -3145,8 +3175,8 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
       child: MacScaffold(
         selected: 'Inspeksi Bulanan',
         onSelected: _handleNavigation,
-        title: 'Inspeksi Bulanan',
-        subtitle: 'Halaman 1 · Data & Temuan',
+        title: tr('Inspeksi Bulanan'),
+        subtitle: tr('Halaman 1 · Data & Temuan'),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Center(
@@ -3171,8 +3201,8 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                         child: InkWell(
                           onTap: chooseDate,
                           child: InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Hari / Tanggal Inspeksi',
+                            decoration: InputDecoration(
+                              labelText: tr('Hari / Tanggal Inspeksi'),
                               prefixIcon: Icon(Icons.calendar_today, size: 16),
                             ),
                             child: Text(
@@ -3192,8 +3222,8 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                             (id) => setState(() => data.unitId = id),
                           ),
                           child: InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Unit / Lokasi Inspeksi',
+                            decoration: InputDecoration(
+                              labelText: tr('Unit / Lokasi Inspeksi'),
                               prefixIcon: Icon(Icons.business, size: 16),
                             ),
                             child: Row(
@@ -3237,7 +3267,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                             : () =>
                                   setState(() => data.findings.add(Finding())),
                         icon: const Icon(Icons.add_circle_outline, size: 16),
-                        label: const Text('Tambah Baris'),
+                        label: Text(tr('Tambah Baris')),
                       ),
                     ),
                   ],
@@ -3259,8 +3289,8 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                 TextField(
                   controller: notes,
                   maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Catatan Umum / Kesimpulan',
+                  decoration: InputDecoration(
+                    labelText: tr('Catatan Umum / Kesimpulan'),
                     alignLabelWithHint: true,
                   ),
                 ),
@@ -3282,8 +3312,8 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                         child: DropdownButtonFormField<String>(
                           isExpanded: true,
                           initialValue: selectedSignerId,
-                          decoration: const InputDecoration(
-                            labelText: 'Penanda Tangan PIC',
+                          decoration: InputDecoration(
+                            labelText: tr('Penanda Tangan PIC'),
                             prefixIcon: Icon(Icons.person_outline, size: 16),
                           ),
                           selectedItemBuilder: (ctx) => store.staff
@@ -3319,8 +3349,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              'Status Tanda Tangan Digital',
+                            Text(tr('Status Tanda Tangan Digital'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 13,
@@ -3394,11 +3423,11 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                         onPressed: () async {
                           final saved = await saveFormData();
                           if (saved && context.mounted) {
-                            showAppSnack(context, 'Draft inspeksi tersimpan');
+                            showAppSnack(context, tr('Draft inspeksi tersimpan'));
                           }
                         },
                         icon: const Icon(Icons.save_outlined),
-                        label: const Text('Simpan Draft'),
+                        label: Text(tr('Simpan Draft')),
                       ),
                       FilledButton.icon(
                         onPressed: () async {
@@ -3413,7 +3442,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                           }
                         },
                         icon: const Icon(Icons.arrow_forward),
-                        label: const Text('Simpan & Lanjut ke Dokumentasi'),
+                        label: Text(tr('Simpan & Lanjut ke Dokumentasi')),
                       ),
                     ],
                   ),
@@ -3481,8 +3510,8 @@ class FindingEditor extends StatelessWidget {
                 maxLines: null,
                 minLines: null,
                 style: const TextStyle(fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Temuan / Masalah',
+                decoration: InputDecoration(
+                  labelText: tr('Temuan / Masalah'),
                   alignLabelWithHint: true,
                 ),
                 onChanged: (value) {
@@ -3503,9 +3532,9 @@ class FindingEditor extends StatelessWidget {
                         ? finding.picId
                         : null,
                     style: const TextStyle(fontSize: 13),
-                    decoration: const InputDecoration(
-                      labelText: 'PIC',
-                      hintText: 'Pilih PIC dari Master PIC',
+                    decoration: InputDecoration(
+                      labelText: tr('PIC'),
+                      hintText: tr('Pilih PIC dari Master PIC'),
                     ),
                     selectedItemBuilder: (ctx) => pics
                         .map(
@@ -3551,8 +3580,8 @@ class FindingEditor extends StatelessWidget {
                       }
                     },
                     child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Target Selesai',
+                      decoration: InputDecoration(
+                        labelText: tr('Target Selesai'),
                       ),
                       child: Text(
                         finding.target == null
@@ -3662,7 +3691,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
             future: ImageStorage.loadImage(images[index]),
             builder: (context, snapshot) {
               if (!snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return Center(child: CircularProgressIndicator());
               }
               return safeImageMemory(snapshot.data!, fit: BoxFit.cover);
             },
@@ -3677,14 +3706,14 @@ class _DocumentationPageState extends State<DocumentationPage> {
                   style: buttonStyle,
                   onPressed: () => _rotatePhoto(index, -90),
                   icon: const Icon(Icons.rotate_left, size: 14),
-                  tooltip: 'Putar kiri',
+                  tooltip: tr('Putar kiri'),
                 ),
                 const SizedBox(width: 2),
                 IconButton(
                   style: buttonStyle,
                   onPressed: () => _rotatePhoto(index, 90),
                   icon: const Icon(Icons.rotate_right, size: 14),
-                  tooltip: 'Putar kanan',
+                  tooltip: tr('Putar kanan'),
                 ),
               ],
             ),
@@ -3708,7 +3737,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                 color: MacColors.danger,
                 size: 14,
               ),
-              tooltip: 'Hapus foto',
+              tooltip: tr('Hapus foto'),
             ),
           ),
         ],
@@ -3833,8 +3862,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
           child: MacScaffold(
             selected: 'Inspeksi Bulanan',
             onSelected: _handleNavigation,
-            title: 'Dokumentasi',
-            subtitle: 'Halaman 2 · Evidence',
+            title: tr('Dokumentasi'),
+            subtitle: tr('Halaman 2 · Evidence'),
             body: DropTarget(
               onDragEntered: (detail) => setState(() => _isDragging = true),
               onDragExited: (detail) => setState(() => _isDragging = false),
@@ -3906,7 +3935,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                     Icons.content_paste,
                                     size: 16,
                                   ),
-                                  label: const Text('Paste (Ctrl+V)'),
+                                  label: Text(tr('Paste (Ctrl+V)')),
                                 ),
                                 FilledButton.icon(
                                   onPressed: images.length >= 9
@@ -3935,7 +3964,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                     Icons.add_photo_alternate_outlined,
                                     size: 16,
                                   ),
-                                  label: const Text('Pilih Gambar'),
+                                  label: Text(tr('Pilih Gambar')),
                                 ),
                               ],
                             );
@@ -3978,7 +4007,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                 ),
                                 builder: (context, snapshot) {
                                   if (!snapshot.hasData) {
-                                    return const Center(
+                                    return Center(
                                       child: CircularProgressIndicator(),
                                     );
                                   }
@@ -4023,7 +4052,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                               snapshot.data!,
                                               fit: BoxFit.cover,
                                             )
-                                          : const Center(
+                                          : Center(
                                               child: Icon(Icons.image),
                                             ),
                                     ),
@@ -4054,7 +4083,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                             OutlinedButton.icon(
                               onPressed: _handleBack,
                               icon: const Icon(Icons.arrow_back, size: 16),
-                              label: const Text('Kembali'),
+                              label: Text(tr('Kembali')),
                             ),
                             const SizedBox(width: 12),
                             OutlinedButton.icon(
@@ -4066,7 +4095,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                 Icons.picture_as_pdf_outlined,
                                 size: 16,
                               ),
-                              label: const Text('Preview PDF'),
+                              label: Text(tr('Preview PDF')),
                             ),
                             const SizedBox(width: 12),
                             OutlinedButton.icon(
@@ -4211,16 +4240,16 @@ Future<void> deleteConfirm(
   final result = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('Konfirmasi'),
-      content: Text('Hapus $label?'),
+      title: Text(tr('Konfirmasi')),
+      content: Text('${tr('Hapus')} $label?'),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('Hapus'),
+          child: Text(tr('Hapus')),
         ),
       ],
     ),
@@ -4232,16 +4261,16 @@ Future<bool> _confirmDiscardChanges(BuildContext context) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Perubahan Belum Disimpan'),
-      content: const Text('Apakah Anda yakin ingin membuang semua perubahan?'),
+      title: Text(tr('Perubahan Belum Disimpan')),
+      content: Text(tr('Apakah Anda yakin ingin membuang semua perubahan?')),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Batal'),
+          child: Text(tr('Batal')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Buang Perubahan'),
+          child: Text(tr('Buang Perubahan')),
         ),
       ],
     ),
@@ -4257,7 +4286,7 @@ void showInfo(BuildContext context, String text) {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Tutup'),
+          child: Text(tr('Tutup')),
         ),
       ],
     ),
@@ -4304,7 +4333,7 @@ void showAppSnack(
       duration: const Duration(seconds: 10),
       action: action ??
           SnackBarAction(
-            label: 'Tutup',
+            label: tr('Tutup'),
             onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
           ),
     ),
@@ -4318,7 +4347,7 @@ Widget safeImageMemory(
   double? height,
 }) {
   if (!isValidImageBytes(bytes)) {
-    return const Center(child: Icon(Icons.broken_image, size: 28));
+    return Center(child: Icon(Icons.broken_image, size: 28));
   }
   return Image.memory(
     bytes,
@@ -4326,7 +4355,7 @@ Widget safeImageMemory(
     width: width,
     height: height,
     errorBuilder: (_, _, _) =>
-        const Center(child: Icon(Icons.broken_image, size: 28)),
+        Center(child: Icon(Icons.broken_image, size: 28)),
   );
 }
 
@@ -5400,16 +5429,16 @@ class _PdfPageState extends State<PdfPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('PDF disimpan: $savedName'),
+        content: Text('${tr('PDF disimpan')}: $savedName'),
         duration: const Duration(seconds: 10),
         action: canOpen
             ? SnackBarAction(
-                label: 'Buka',
+                label: tr('Buka'),
                 onPressed: () =>
                     widget.store.runBusy(() => openFileWithOs(savedPath)),
               )
             : SnackBarAction(
-                label: 'Tutup',
+                label: tr('Tutup'),
                 onPressed: () =>
                     ScaffoldMessenger.of(context).hideCurrentSnackBar(),
               ),
@@ -5426,18 +5455,18 @@ class _PdfPageState extends State<PdfPage> {
       body: MacShell(
         selected: 'Inspeksi Bulanan',
         onSelected: (value) => _navigateMacMenu(context, value),
-        title: 'Preview PDF',
+        title: tr('Preview PDF'),
         actions: [
           IconButton(
             onPressed: () =>
                 printPdfBytes(context, _currentBytes, 'EVIDENCE INSPEKSI'),
             icon: const Icon(Icons.print, size: 18),
-            tooltip: 'Print PDF',
+            tooltip: tr('Print PDF'),
           ),
           IconButton(
             onPressed: () => sharePdfBytes(_currentBytes, 'EVIDENCE INSPEKSI'),
             icon: const Icon(Icons.share, size: 18),
-            tooltip: 'Bagikan PDF',
+            tooltip: tr('Bagikan PDF'),
           ),
           const SizedBox(width: 8),
           OutlinedButton.icon(
@@ -5454,14 +5483,14 @@ class _PdfPageState extends State<PdfPage> {
           const SizedBox(width: 8),
           Row(
             children: [
-              const Text('Tampilkan TTD', style: TextStyle(fontSize: 12)),
+              Text(tr('Tampilkan TTD'), style: TextStyle(fontSize: 12)),
               const SizedBox(width: 8),
               Switch(
                 value: widget.data.showSignature && hasSig,
                 onChanged: hasSig ? _toggleSignature : null,
               ),
               if (!hasSig)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(left: 8),
                   child: Tooltip(
                     message: 'PIC belum memiliki TTD di Master Staff',
@@ -5529,12 +5558,12 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
     return MacScaffold(
       selected: 'Evidence SLA Bulanan',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Evidence SLA',
-      subtitle: 'Daftar Laporan',
+      title: tr('Evidence SLA'),
+      subtitle: tr('Daftar Laporan'),
       actions: [
         IconButton(
           icon: const Icon(Icons.add),
-          tooltip: 'Tambah Evidence',
+          tooltip: tr('Tambah Evidence'),
           onPressed: () {
             final newEv = SlaEvidence(
               id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -5557,23 +5586,23 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
               builder: (context, constraints) {
                 final compact = constraints.maxWidth < 760;
                 final searchField = TextField(
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     prefixIcon: Icon(Icons.search, size: 17),
-                    hintText: 'Cari lokasi/bulan...',
+                    hintText: tr('Cari lokasi/bulan...'),
                   ),
                   onChanged: (value) => setState(() => query = value),
                 );
                 final periodField = DropdownButtonFormField<String>(
                   isExpanded: true,
                   initialValue: selectedPeriod,
-                  decoration: const InputDecoration(
-                    labelText: 'Periode',
+                  decoration: InputDecoration(
+                    labelText: tr('Periode'),
                     prefixIcon: Icon(Icons.calendar_month_outlined, size: 17),
                   ),
                   items: [
-                    const DropdownMenuItem(
+                    DropdownMenuItem(
                       value: 'all',
-                      child: Text('Semua periode'),
+                      child: Text(tr('Semua periode')),
                     ),
                     ...periods.map(
                       (value) => DropdownMenuItem(
@@ -5691,7 +5720,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                                   final confirm = await showDialog<bool>(
                                     context: context,
                                     builder: (ctx) => AlertDialog(
-                                      title: const Text('Hapus Evidence?'),
+                                      title: Text(tr('Hapus Evidence?')),
                                       content: Text(
                                         'Hapus laporan ${ev.bulanLabel}?',
                                       ),
@@ -5699,12 +5728,12 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                                         TextButton(
                                           onPressed: () =>
                                               Navigator.pop(ctx, false),
-                                          child: const Text('Batal'),
+                                          child: Text(tr('Batal')),
                                         ),
                                         TextButton(
                                           onPressed: () =>
                                               Navigator.pop(ctx, true),
-                                          child: const Text('Hapus'),
+                                          child: Text(tr('Hapus')),
                                         ),
                                       ],
                                     ),
@@ -5786,7 +5815,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
   void _pasteActive() {
     final index = _activePointIndex;
     if (index == null) {
-      showAppSnack(context, 'Pilih point dulu sebelum paste');
+      showAppSnack(context, tr('Pilih point dulu sebelum paste'));
       return;
     }
     _pasteImage(index);
@@ -5797,20 +5826,20 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     final result = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Perubahan Belum Disimpan'),
-        content: const Text('Apakah Anda yakin ingin meninggalkan pekerjaan ini?'),
+        title: Text(tr('Perubahan Belum Disimpan')),
+        content: Text(tr('Apakah Anda yakin ingin meninggalkan pekerjaan ini?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, 1),
-            child: const Text('Ya'),
+            child: Text(tr('Ya')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, 0),
-            child: const Text('Tidak'),
+            child: Text(tr('Tidak')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, 2),
-            child: const Text('Simpan draft pekerjaan'),
+            child: Text(tr('Simpan draft pekerjaan')),
           ),
         ],
       ),
@@ -5823,20 +5852,20 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     final finalized = await showDialog<bool?>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Simpan Evidence SLA'),
-        content: const Text('Simpan laporan ini sebagai apa?'),
+        title: Text(tr('Simpan Evidence SLA')),
+        content: Text(tr('Simpan laporan ini sebagai apa?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, null),
-            child: const Text('Batal'),
+            child: Text(tr('Batal')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Draft'),
+            child: Text(tr('Draft')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Selesai'),
+            child: Text(tr('Selesai')),
           ),
         ],
       ),
@@ -5861,7 +5890,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   Future<void> _saveInner({required bool finalize}) async {
     if (_locController.text.isEmpty) {
-      showAppSnack(context, 'Lokasi diperlukan');
+      showAppSnack(context, tr('Lokasi diperlukan'));
       return;
     }
     _evidence.lokasi = _locController.text.trim();
@@ -5876,11 +5905,11 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
 
   Future<void> _generatePdf() async {
     if (_locController.text.trim().isEmpty) {
-      showAppSnack(context, 'Lokasi diperlukan');
+      showAppSnack(context, tr('Lokasi diperlukan'));
       return;
     }
     if (_evidence.points.every((p) => p.fotos.isEmpty && !p.noActivity)) {
-      showAppSnack(context, 'Belum ada foto untuk PDF');
+      showAppSnack(context, tr('Belum ada foto untuk PDF'));
       return;
     }
     _evidence.lokasi = _locController.text.trim();
@@ -6032,7 +6061,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                                 Icons.rotate_left,
                                                 size: 14,
                                               ),
-                                              tooltip: 'Putar kiri',
+                                              tooltip: tr('Putar kiri'),
                                             ),
                                             const SizedBox(width: 2),
                                             IconButton(
@@ -6047,7 +6076,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                                 Icons.rotate_right,
                                                 size: 14,
                                               ),
-                                              tooltip: 'Putar kanan',
+                                              tooltip: tr('Putar kanan'),
                                             ),
                                           ],
                                         ),
@@ -6061,16 +6090,16 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                             final confirm = await showDialog<bool>(
                                               context: context,
                                               builder: (ctx) => AlertDialog(
-                                                title: const Text('Hapus foto?'),
-                                                content: const Text('Foto ini akan dihapus dari point.'),
+                                                title: Text(tr('Hapus foto?')),
+                                                content: Text(tr('Foto ini akan dihapus dari point.')),
                                                 actions: [
                                                   TextButton(
                                                     onPressed: () => Navigator.pop(ctx, false),
-                                                    child: const Text('Batal'),
+                                                    child: Text(tr('Batal')),
                                                   ),
                                                   TextButton(
                                                     onPressed: () => Navigator.pop(ctx, true),
-                                                    child: const Text('Hapus'),
+                                                    child: Text(tr('Hapus')),
                                                   ),
                                                 ],
                                               ),
@@ -6101,7 +6130,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                     ? null
                                     : () => _pickImages(index),
                                 icon: const Icon(Icons.add_a_photo, size: 16),
-                                label: const Text('Upload Foto'),
+                                label: Text(tr('Upload Foto')),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -6111,14 +6140,14 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                     ? null
                                     : () => _pasteImage(index),
                                 icon: const Icon(Icons.content_paste, size: 16),
-                                label: const Text('Paste (Ctrl+V)'),
+                                label: Text(tr('Paste (Ctrl+V)')),
                               ),
                             ),
                             const SizedBox(width: 4),
                             IconButton(
                               onPressed: _showRecoverPhotos,
                               icon: const Icon(Icons.restore, size: 18),
-                              tooltip: 'Pulihkan Foto',
+                              tooltip: tr('Pulihkan Foto'),
                             ),
                           ],
                         ),
@@ -6134,9 +6163,9 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                     ),
                   )
                 else
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(12),
-                    child: Text('TIDAK ADA KEGIATAN', style: TextStyle(color: Colors.red)),
+                    child: Text(tr('TIDAK ADA KEGIATAN'), style: TextStyle(color: Colors.red)),
                   ),
               ],
             ),
@@ -6183,7 +6212,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     final orphans = await _orphanImageHashes();
     if (!mounted) return;
     if (orphans.isEmpty) {
-      showAppSnack(context, 'Tidak ada foto yang bisa dipulihkan');
+      showAppSnack(context, tr('Tidak ada foto yang bisa dipulihkan'));
       return;
     }
 
@@ -6193,7 +6222,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialog) => AlertDialog(
-          title: const Text('Pulihkan Foto'),
+          title: Text(tr('Pulihkan Foto')),
           content: SizedBox(
             width: 600,
             height: 420,
@@ -6202,7 +6231,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                 DropdownButtonFormField<int>(
                   initialValue: target,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Point tujuan'),
+                  decoration: InputDecoration(labelText: tr('Point tujuan')),
                   items: [
                     for (var i = 0; i < _evidence.points.length; i++)
                       DropdownMenuItem<int>(
@@ -6264,11 +6293,11 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal'),
+              child: Text(tr('Batal')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Pulihkan'),
+              child: Text(tr('Pulihkan')),
             ),
           ],
         ),
@@ -6407,7 +6436,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
             autofocus: true,
             child: Scaffold(
               appBar: AppBar(
-            title: const Text('Evidence SLA'),
+            title: Text(tr('Evidence SLA')),
         actions: [
           ValueListenableBuilder<bool>(
             valueListenable: _dirty,
@@ -6420,13 +6449,13 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                     )
                   : const Icon(Icons.save),
               onPressed: (dirty && !_saving) ? _save : null,
-              tooltip: 'Simpan',
+              tooltip: tr('Simpan'),
             ),
           ),
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
             onPressed: _generatePdf,
-            tooltip: 'Preview PDF',
+            tooltip: tr('Preview PDF'),
           ),
         ],
       ),
@@ -6446,8 +6475,8 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                         initialValue: showCustomLocation
                             ? _customLocationValue
                             : (currentLocation.isEmpty ? null : currentLocation),
-                        decoration: const InputDecoration(
-                          labelText: 'Lokasi Umum',
+                        decoration: InputDecoration(
+                          labelText: tr('Lokasi Umum'),
                           border: OutlineInputBorder(),
                         ),
                         items: [
@@ -6460,9 +6489,9 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                               ),
                             ),
                           ),
-                          const DropdownMenuItem<String>(
+                          DropdownMenuItem<String>(
                             value: _customLocationValue,
-                            child: Text('Lainnya...'),
+                            child: Text(tr('Lainnya...')),
                           ),
                         ],
                         onChanged: (value) {
@@ -6486,8 +6515,8 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                           padding: const EdgeInsets.only(top: 8),
                           child: TextField(
                             controller: _locController,
-                            decoration: const InputDecoration(
-                              labelText: 'Lokasi baru (di luar master)',
+                            decoration: InputDecoration(
+                              labelText: tr('Lokasi baru (di luar master)'),
                               border: OutlineInputBorder(),
                             ),
                             onChanged: (_) => _markDirty(),
@@ -6500,7 +6529,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                 IconButton(
                   onPressed: _openLocationMaster,
                   icon: const Icon(Icons.map_outlined),
-                  tooltip: 'Kelola Master Lokasi',
+                  tooltip: tr('Kelola Master Lokasi'),
                 ),
                 const SizedBox(width: 4),
                 TextButton.icon(
@@ -6751,7 +6780,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
   @override
   Widget build(BuildContext context) {
     if (_pageCount == 0) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator());
     }
     final colors = Theme.of(context).colorScheme;
     final pill = BoxDecoration(
@@ -6795,8 +6824,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                               height: 2200,
                               fit: BoxFit.contain,
                             ),
-                            Text(
-                              'DynaiSpace',
+                            Text(tr('DynaiSpace'),
                               style: const TextStyle(
                                 fontSize: 80,
                                 fontWeight: FontWeight.bold,
@@ -6833,7 +6861,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                 ),
               ),
               if (_loading)
-                const Center(child: CircularProgressIndicator()),
+                Center(child: CircularProgressIndicator()),
               Positioned(
                 top: 12,
                 left: 0,
@@ -6852,7 +6880,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                               IconButton(
                                 onPressed: () => _zoomCenter(1 / 1.2),
                                 icon: const Icon(Icons.zoom_out, size: 18),
-                                tooltip: 'Perkecil',
+                                tooltip: tr('Perkecil'),
                               ),
                               Text(
                                 '${(_scale * 100).round()}%',
@@ -6870,7 +6898,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                               IconButton(
                                 onPressed: () => _zoomCenter(1.2),
                                 icon: const Icon(Icons.zoom_in, size: 18),
-                                tooltip: 'Perbesar',
+                                tooltip: tr('Perbesar'),
                               ),
                             ],
                           ),
@@ -6899,14 +6927,14 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                                     ? () => _goToPage(0)
                                     : null,
                                 icon: const Icon(Icons.first_page, size: 18),
-                                tooltip: 'Halaman pertama',
+                                tooltip: tr('Halaman pertama'),
                               ),
                               IconButton(
                                 onPressed: _pageIndex > 0
                                     ? () => _goToPage(_pageIndex - 1)
                                     : null,
                                 icon: const Icon(Icons.chevron_left, size: 18),
-                                tooltip: 'Halaman sebelumnya',
+                                tooltip: tr('Halaman sebelumnya'),
                               ),
                               Text(
                                 '${_pageIndex + 1} / $_pageCount',
@@ -6917,14 +6945,14 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                                     ? () => _goToPage(_pageIndex + 1)
                                     : null,
                                 icon: const Icon(Icons.chevron_right, size: 18),
-                                tooltip: 'Halaman berikutnya',
+                                tooltip: tr('Halaman berikutnya'),
                               ),
                               IconButton(
                                 onPressed: _pageIndex < _pageCount - 1
                                     ? () => _goToPage(_pageCount - 1)
                                     : null,
                                 icon: const Icon(Icons.last_page, size: 18),
-                                tooltip: 'Halaman terakhir',
+                                tooltip: tr('Halaman terakhir'),
                               ),
                             ],
                           ),
@@ -7133,16 +7161,16 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     final store = StoreScope.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('PDF tersimpan: $savedName'),
+        content: Text('${tr('PDF tersimpan')}: $savedName'),
         duration: const Duration(seconds: 10),
         action: canOpen
             ? SnackBarAction(
-                label: 'Buka',
+                label: tr('Buka'),
                 onPressed: () =>
                     store.runBusy(() => openFileWithOs(savedPath)),
               )
             : SnackBarAction(
-                label: 'Tutup',
+                label: tr('Tutup'),
                 onPressed: () =>
                     ScaffoldMessenger.of(context).hideCurrentSnackBar(),
               ),
@@ -7155,7 +7183,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     return MacScaffold(
       selected: 'Evidence SLA Bulanan',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: 'Preview PDF Evidence SLA',
+      title: tr('Preview PDF Evidence SLA'),
       actions: [
         IconButton(
           onPressed: _pdfBytes == null
@@ -7166,7 +7194,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
                     'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
                   ),
           icon: const Icon(Icons.print, size: 18),
-          tooltip: 'Print PDF',
+          tooltip: tr('Print PDF'),
         ),
         IconButton(
           onPressed: _pdfBytes == null
@@ -7176,7 +7204,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
                     'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
                   ),
           icon: const Icon(Icons.share, size: 18),
-          tooltip: 'Bagikan PDF',
+          tooltip: tr('Bagikan PDF'),
         ),
         const SizedBox(width: 8),
         OutlinedButton.icon(
@@ -7193,7 +7221,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
         const SizedBox(width: 16),
       ],
       body: _pdfBytes == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _ZoomablePdfPreview(
               build: (_) async => _pdfBytes!,
             ),
