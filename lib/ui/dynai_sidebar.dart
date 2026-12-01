@@ -70,7 +70,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
             const SizedBox(height: 8),
             _newButton(context),
             const SizedBox(height: 8),
-            Flexible(
+            Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
                 child: Column(

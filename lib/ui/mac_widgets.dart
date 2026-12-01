@@ -221,6 +221,7 @@ class MacShell extends StatelessWidget {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 760;
         return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DynaiSidebar(
               selected: selected,
