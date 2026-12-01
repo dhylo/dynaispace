@@ -102,9 +102,15 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                 ),
               ),
             ),
+            const SizedBox(height: 4),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: colors.outlineVariant.withValues(alpha: 0.5),
+            ),
             const SizedBox(height: 6),
             _themeSwitch(context),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             _motionSwitch(context),
             _updateSwitch(context),
             if (_expanded) ...[
