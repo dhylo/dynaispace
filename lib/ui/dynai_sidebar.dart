@@ -1,0 +1,395 @@
+import 'package:flutter/material.dart';
+
+import '../update_service.dart';
+import '../version.dart';
+import 'mac_tokens.dart';
+
+/// DynaiSpace workspace sidebar.
+///
+/// Expanded menampilkan logo horizontal, collapsed menampilkan logo mark.
+/// Menu yang belum memiliki halaman nyata ditandai "coming soon" dan tidak
+/// melakukan navigasi.
+class DynaiSidebar extends StatefulWidget {
+  final String selected;
+  final ValueChanged<String> onSelected;
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeChanged;
+  final bool reducedMotion;
+  final ValueChanged<bool>? onReducedMotionChanged;
+  final bool initiallyCollapsed;
+
+  const DynaiSidebar({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+    required this.themeMode,
+    required this.onThemeChanged,
+    this.reducedMotion = false,
+    this.onReducedMotionChanged,
+    this.initiallyCollapsed = false,
+  });
+
+  @override
+  State<DynaiSidebar> createState() => _DynaiSidebarState();
+}
+
+class _DynaiSidebarState extends State<DynaiSidebar> {
+  late bool _expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = !widget.initiallyCollapsed;
+  }
+
+  bool get _animate =>
+      !widget.reducedMotion && !MediaQuery.disableAnimationsOf(context);
+
+  Duration get _duration => _animate
+      ? const Duration(milliseconds: 220)
+      : Duration.zero;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return AnimatedContainer(
+      duration: _duration,
+      curve: Curves.easeOutCubic,
+      width: _expanded
+          ? MacMetrics.sidebarWidth
+          : MacMetrics.sidebarCollapsedWidth,
+      color: colors.surfaceContainerHighest,
+      padding: EdgeInsets.fromLTRB(_expanded ? 12 : 6, 16, _expanded ? 12 : 6, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _brandHeader(context),
+          const SizedBox(height: 14),
+          _newButton(context),
+          const SizedBox(height: 14),
+          if (_expanded) _label(context, 'Workspace'),
+          _item(context, 'Beranda', Icons.home_outlined, false),
+          _item(context, 'Projects', Icons.folder_outlined, true),
+          _item(context, 'Tasks', Icons.checklist_outlined, true),
+          _item(context, 'Documents', Icons.description_outlined, true),
+          const SizedBox(height: 12),
+          if (_expanded) _label(context, 'Work'),
+          _item(context, 'Inspeksi Bulanan', Icons.fact_check_outlined, false),
+          _item(context, 'Evidence SLA Bulanan', Icons.photo_library_outlined,
+              false),
+          const SizedBox(height: 12),
+          if (_expanded) _label(context, 'Intelligence'),
+          _item(context, 'Dynai AI', Icons.auto_awesome_outlined, true),
+          const SizedBox(height: 12),
+          if (_expanded) _label(context, 'System'),
+          _item(context, 'Pengaturan Master', Icons.settings_outlined, false),
+          _item(context, 'Verifikasi Dokumen', Icons.verified_user_outlined,
+              false),
+          const Spacer(),
+          _themeSwitch(context),
+          const SizedBox(height: 6),
+          _motionSwitch(context),
+          const SizedBox(height: 6),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: TextButton.icon(
+                onPressed: () => checkForUpdate(context, force: true),
+                icon: const Icon(Icons.system_update, size: 14),
+                label: const Text('Cek Update', style: TextStyle(fontSize: 11)),
+              ),
+            ),
+          const SizedBox(height: 4),
+          if (_expanded)
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: Text(
+                'v$appVersion · DynaiSpace',
+                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _brandHeader(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        Image.asset(
+          'assets/images/dynaispace-logo-mark.png',
+          width: 28,
+          height: 28,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => Icon(
+            Icons.auto_awesome,
+            size: 24,
+            color: colors.primary,
+          ),
+        ),
+        if (_expanded) ...[
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'DynaiSpace',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: colors.onSurface,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+        const Spacer(),
+        IconButton(
+          tooltip: _expanded ? 'Ciutkan sidebar' : 'Luas sidebar',
+          onPressed: () => setState(() => _expanded = !_expanded),
+          icon: Icon(
+            _expanded ? Icons.chevron_left : Icons.chevron_right,
+            size: 18,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _newButton(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 34,
+      child: FilledButton.icon(
+        onPressed: () async {
+          final value = await showMenu<String>(
+            context: context,
+            position: const RelativeRect.fromLTRB(80, 110, 1000, 1000),
+            items: const [
+              PopupMenuItem(value: 'New Inspection', child: Text('Inspeksi baru')),
+              PopupMenuItem(
+                  value: 'New SLA', child: Text('Evidence SLA baru')),
+            ],
+          );
+          if (value != null && context.mounted) widget.onSelected(value);
+        },
+        icon: const Icon(Icons.add, size: 16),
+        label: _expanded ? const Text('New', style: TextStyle(fontSize: 12)) :
+            const SizedBox.shrink(),
+        style: FilledButton.styleFrom(
+          padding: EdgeInsets.symmetric(horizontal: _expanded ? 12 : 0),
+          minimumSize: const Size(0, 34),
+        ),
+      ),
+    );
+  }
+
+  Widget _label(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _item(BuildContext context, String title, IconData icon, bool comingSoon) {
+    final active = title == widget.selected;
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Tooltip(
+        message: comingSoon ? '$title · coming soon' : title,
+        child: InkWell(
+          onTap: () {
+            if (comingSoon) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('$title akan segera hadir.')),
+              );
+              return;
+            }
+            widget.onSelected(title);
+          },
+          borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: active ? colors.primary.withValues(alpha: 0.14) : null,
+              borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  icon,
+                  size: 17,
+                  color: active ? colors.primary : colors.onSurfaceVariant,
+                ),
+                if (_expanded) ...[
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: active ? colors.primary : colors.onSurface,
+                        fontSize: 12,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                  if (comingSoon)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: colors.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'soon',
+                        style: TextStyle(
+                          color: colors.primary,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _themeSwitch(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_expanded)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+              child: Text(
+                'Tampilan',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+          Container(
+            height: 28,
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                _themeSegment(context, Icons.light_mode, ThemeMode.light),
+                _divider(context),
+                _themeSegment(context, Icons.dark_mode, ThemeMode.dark),
+                _divider(context),
+                _themeSegment(context, Icons.brightness_auto, ThemeMode.system),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider(BuildContext context) => Container(
+        width: 1,
+        height: 20,
+        color: Theme.of(context).colorScheme.outlineVariant,
+      );
+
+  Widget _themeSegment(BuildContext context, IconData icon, ThemeMode value) {
+    final colors = Theme.of(context).colorScheme;
+    final active = widget.themeMode == value;
+    return Expanded(
+      child: InkWell(
+        onTap: () => widget.onThemeChanged(value),
+        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+        child: Container(
+          height: 26,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: active ? colors.primary.withValues(alpha: 0.14) : null,
+            borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+          ),
+          child: Icon(
+            icon,
+            size: 15,
+            color: active ? colors.primary : colors.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _motionSwitch(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+      child: InkWell(
+        onTap: () => widget.onReducedMotionChanged?.call(!widget.reducedMotion),
+        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+        child: Container(
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                widget.reducedMotion
+                    ? Icons.motion_photos_off_outlined
+                    : Icons.animation_outlined,
+                size: 14,
+                color: colors.onSurfaceVariant,
+              ),
+              if (_expanded) ...[
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'Motion minimal',
+                    style: TextStyle(fontSize: 11, color: colors.onSurface),
+                  ),
+                ),
+                SizedBox(
+                  width: 34,
+                  height: 22,
+                  child: Transform.scale(
+                    scale: 0.55,
+                    child: Switch(
+                      value: widget.reducedMotion,
+                      onChanged: widget.onReducedMotionChanged,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

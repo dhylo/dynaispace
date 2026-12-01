@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'mac_tokens.dart';
-import '../update_service.dart';
-import '../version.dart';
+import 'dynai_sidebar.dart';
 
 class MacThemeScope extends InheritedWidget {
   final ThemeMode mode;
   final ValueChanged<ThemeMode> onChanged;
+  final bool reducedMotion;
+  final ValueChanged<bool> onReducedMotionChanged;
 
   const MacThemeScope({
     super.key,
     required this.mode,
     required this.onChanged,
+    required this.reducedMotion,
+    required this.onReducedMotionChanged,
     required super.child,
   });
 
@@ -21,7 +24,8 @@ class MacThemeScope extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(MacThemeScope oldWidget) => mode != oldWidget.mode;
+  bool updateShouldNotify(MacThemeScope oldWidget) =>
+      mode != oldWidget.mode || reducedMotion != oldWidget.reducedMotion;
 }
 
 class MacCard extends StatelessWidget {
@@ -143,250 +147,6 @@ class MacToolbar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-class MacSidebar extends StatelessWidget {
-  final String selected;
-  final ValueChanged<String> onSelected;
-  final ThemeMode themeMode;
-  final ValueChanged<ThemeMode> onThemeChanged;
-
-  const MacSidebar({
-    super.key,
-    required this.selected,
-    required this.onSelected,
-    required this.themeMode,
-    required this.onThemeChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Container(
-      width: MacMetrics.sidebarWidth,
-      color: colors.surfaceContainerHighest,
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 18),
-            child: Row(
-              children: [
-                Image.asset(
-                  'assets/images/logo_tamesti.png',
-                  width: 22,
-                  height: 22,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Laporan',
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _label(context, 'Menu'),
-          _item(context, 'Beranda', Icons.home_outlined),
-          _item(context, 'Inspeksi Bulanan', Icons.fact_check_outlined),
-          _item(context, 'Evidence SLA Bulanan', Icons.calendar_month_outlined),
-          const SizedBox(height: 14),
-          _label(context, 'Master Data'),
-          _item(context, 'Pengaturan Master', Icons.settings_outlined),
-          const SizedBox(height: 14),
-          _label(context, 'Keamanan'),
-          _item(context, 'Verifikasi Dokumen', Icons.verified_user_outlined),
-          const Spacer(),
-          _themeSwitch(context),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: TextButton.icon(
-              onPressed: () => checkForUpdate(context, force: true),
-              icon: const Icon(Icons.system_update, size: 14),
-              label: const Text('Cek Update', style: TextStyle(fontSize: 11)),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Padding(
-            padding: const EdgeInsets.only(left: 10),
-            child: Text(
-              'v$appVersion · © TAPAS',
-              style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _label(BuildContext context, String text) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 0, 10, 5),
-      child: Text(
-        text.toUpperCase(),
-        style: TextStyle(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _item(BuildContext context, String title, IconData icon) {
-    final active = title == selected;
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: InkWell(
-        onTap: () => onSelected(title),
-        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-        child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: active ? colors.primary.withValues(alpha: 0.14) : null,
-            borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 17,
-                color: active ? colors.primary : colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: active ? colors.primary : colors.onSurface,
-                    fontSize: 12,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _themeSwitch(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 18, 10, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-            child: Text(
-              'Tampilan',
-              style: TextStyle(
-                color: colors.onSurfaceVariant,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-          Container(
-            height: 28,
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-              border: Border.all(color: colors.outlineVariant),
-            ),
-            child: Row(
-              children: [
-                _themeSegment(
-                  context,
-                  'Terang',
-                  Icons.light_mode,
-                  ThemeMode.light,
-                ),
-                _themeDivider(context),
-                _themeSegment(
-                  context,
-                  'Gelap',
-                  Icons.dark_mode,
-                  ThemeMode.dark,
-                ),
-                _themeDivider(context),
-                _themeSegment(
-                  context,
-                  'Sistem',
-                  Icons.brightness_auto,
-                  ThemeMode.system,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _themeDivider(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 20,
-      color: Theme.of(context).colorScheme.outlineVariant,
-    );
-  }
-
-  Widget _themeSegment(
-    BuildContext context,
-    String label,
-    IconData icon,
-    ThemeMode value,
-  ) {
-    final colors = Theme.of(context).colorScheme;
-    final active = themeMode == value;
-    return Expanded(
-      child: InkWell(
-        onTap: () => onThemeChanged(value),
-        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-        child: Container(
-          height: 26,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active ? colors.primary.withValues(alpha: 0.14) : null,
-            borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: active ? colors.primary : colors.onSurfaceVariant,
-              ),
-              const SizedBox(width: 3),
-              Text(
-                label,
-                style: TextStyle(
-                  color: active ? colors.primary : colors.onSurfaceVariant,
-                  fontSize: 9,
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class MacScaffold extends StatelessWidget {
   final String selected;
   final String title;
@@ -455,33 +215,46 @@ class MacShell extends StatelessWidget {
   }
 
   Widget _buildBody(BuildContext context) {
-    return Row(
-      children: [
-        MacSidebar(
-          selected: selected,
-          themeMode: MacThemeScope.of(context).mode,
-          onThemeChanged: MacThemeScope.of(context).onChanged,
-          onSelected: (value) {
-            if (value == selected) return;
-            if (onSelected != null) {
-              onSelected!(value);
-              return;
-            }
-            if (value == 'Beranda') {
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            }
-          },
-        ),
-        Expanded(
-          child: Column(
-            children: [
-              if (title != null)
-                MacToolbar(title: title!, subtitle: subtitle, actions: actions),
-              Expanded(child: child),
-            ],
-          ),
-        ),
-      ],
+    final themeScope = MacThemeScope.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 760;
+        return Row(
+          children: [
+            DynaiSidebar(
+              selected: selected,
+              initiallyCollapsed: compact,
+              themeMode: themeScope.mode,
+              onThemeChanged: themeScope.onChanged,
+              reducedMotion: themeScope.reducedMotion,
+              onReducedMotionChanged: themeScope.onReducedMotionChanged,
+              onSelected: (value) {
+                if (value == selected && value != 'New Inspection' &&
+                    value != 'New SLA') {
+                  return;
+                }
+                if (onSelected != null) {
+                  onSelected!(value);
+                  return;
+                }
+                if (value == 'Beranda') {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                }
+              },
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  if (title != null)
+                    MacToolbar(
+                        title: title!, subtitle: subtitle, actions: actions),
+                  Expanded(child: child),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

@@ -190,7 +190,8 @@ void main() async {
 
   // Load logo
   try {
-    final byteData = await rootBundle.load('assets/images/logo_tamesti.png');
+    final byteData =
+        await rootBundle.load('assets/images/dynaispace-logo-mark.png');
     store.logoBytes = byteData.buffer.asUint8List();
   } catch (e) {
     print('Error loading logo: $e');
@@ -230,11 +231,13 @@ class App extends StatelessWidget {
       builder: (context, _) => MacThemeScope(
         mode: store.themeMode,
         onChanged: store.setThemeMode,
+        reducedMotion: store.reducedMotion,
+        onReducedMotionChanged: store.setReducedMotion,
         child: StoreScope(
           store: store,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            title: 'Inspeksi & Monitoring',
+            title: 'DynaiSpace',
             scrollBehavior: const _MacScrollBehavior(),
             theme: macLightTheme(),
             darkTheme: macDarkTheme(),
@@ -320,6 +323,29 @@ void _navigateMacMenu(BuildContext context, String value) {
     );
   } else if (value == 'Verifikasi Dokumen') {
     showVerificationDialog(context);
+  } else if (value == 'New Inspection') {
+    final store = StoreScope.of(context);
+    final now = DateTime.now();
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => InspectionFormPage(
+          data: Inspection(
+            id: now.millisecondsSinceEpoch.toString(),
+            date: now,
+            unitId: store.units.isNotEmpty ? store.units.first.id : '',
+            findings: const [],
+          ),
+        ),
+      ),
+    );
+  } else if (value == 'New SLA') {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const SlaEvidenceFormPage()),
+    );
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$value akan segera hadir.')),
+    );
   }
 }
 
@@ -667,6 +693,7 @@ class AppStore extends ChangeNotifier {
   List<SlaEvidence> slaEvidences = [];
   String companyName = 'PT. TAMESTI PALIKSSA SEJAHTERA';
   ThemeMode themeMode = ThemeMode.system;
+  bool reducedMotion = false;
   final ValueNotifier<int> busy = ValueNotifier<int>(0);
   bool get isBusy => busy.value > 0;
 
@@ -742,6 +769,13 @@ class AppStore extends ChangeNotifier {
       'dark' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    reducedMotion = prefs.getBool('reducedMotion') ?? false;
+  }
+
+  Future<void> setReducedMotion(bool value) async {
+    reducedMotion = value;
+    await prefs.setBool('reducedMotion', value);
+    notifyListeners();
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
@@ -903,146 +937,436 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 11) return 'Selamat pagi';
+    if (hour < 15) return 'Selamat siang';
+    if (hour < 18) return 'Selamat sore';
+    return 'Selamat malam';
+  }
+
+  Future<void> _createNew(BuildContext context) async {
+    final value = await showMenu<String>(
+      context: context,
+      position: const RelativeRect.fromLTRB(80, 180, 1000, 1000),
+      items: const [
+        PopupMenuItem(value: 'New Inspection', child: Text('Inspeksi baru')),
+        PopupMenuItem(
+            value: 'New SLA', child: Text('Evidence SLA baru')),
+      ],
+    );
+    if (value != null && context.mounted) _navigateMacMenu(context, value);
+  }
+
+  List<_RecentItem> _recentWork(BuildContext context) {
+    final store = StoreScope.of(context);
+    final items = <_RecentItem>[];
+    for (final item in store.inspections) {
+      final unit = store.findUnit(item.unitId);
+      items.add(
+        _RecentItem(
+          icon: Icons.fact_check_outlined,
+          title: unit?.name ?? item.unitId,
+          subtitle: item.isFinalized ? 'Selesai' : 'Draft',
+          updatedAt: item.updatedAt,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+                builder: (_) => InspectionFormPage(data: item)),
+          ),
+        ),
+      );
+    }
+    for (final item in store.slaEvidences) {
+      items.add(
+        _RecentItem(
+          icon: Icons.photo_library_outlined,
+          title: 'Evidence SLA ${item.lokasi} ${item.bulanLabel}',
+          subtitle: item.isFinalized ? 'Selesai' : 'Draft',
+          updatedAt: item.updatedAt,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+                builder: (_) => SlaEvidenceFormPage(data: item)),
+          ),
+        ),
+      );
+    }
+    items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return items.take(5).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final menus = <_MenuItem>[
-      _MenuItem('Inspeksi Bulanan', Icons.fact_check, true, () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const InspectionListPage()),
-        );
-      }),
-      _MenuItem(
-        'Monitoring Kesehatan Bulanan',
-        Icons.health_and_safety,
-        false,
-        null,
-      ),
-      _MenuItem('Evidence SLA Bulanan', Icons.photo_library, true, () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const SlaEvidenceListPage()),
-        );
-      }),
-      _MenuItem('Evaluasi Bulanan', Icons.assessment, false, null),
-      _MenuItem('Pengaturan Master', Icons.settings, true, () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const MasterPage()),
-        );
-      }),
-    ];
+    final recent = _recentWork(context);
 
     return Scaffold(
       body: MacShell(
         selected: 'Beranda',
         onSelected: (value) => _navigateMacMenu(context, value),
         title: 'Beranda',
-        subtitle: 'Inspeksi & Monitoring',
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 950),
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Beranda',
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).brightness == Brightness.light
-                          ? navy
-                          : MacColors.textDark,
+        subtitle: 'DynaiSpace · Everything works better together.',
+        child: _HomeWorkspace(
+          greeting: _greeting(),
+          recent: recent,
+          onCreate: () => _createNew(context),
+          onOpenInspection: () =>
+              _navigateMacMenu(context, 'Inspeksi Bulanan'),
+          onOpenSla: () =>
+              _navigateMacMenu(context, 'Evidence SLA Bulanan'),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecentItem {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final DateTime updatedAt;
+  final VoidCallback onTap;
+
+  const _RecentItem({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.updatedAt,
+    required this.onTap,
+  });
+}
+
+class _HomeWorkspace extends StatelessWidget {
+  final String greeting;
+  final List<_RecentItem> recent;
+  final VoidCallback onCreate;
+  final VoidCallback onOpenInspection;
+  final VoidCallback onOpenSla;
+
+  const _HomeWorkspace({
+    required this.greeting,
+    required this.recent,
+    required this.onCreate,
+    required this.onOpenInspection,
+    required this.onOpenSla,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final reduced = MacThemeScope.of(context).reducedMotion ||
+        MediaQuery.disableAnimationsOf(context);
+    final animate = !reduced;
+    return Stack(
+      children: [
+        if (!reduced) const Positioned.fill(child: _AmbientGlow()),
+        SingleChildScrollView(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 900),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 32, 24, 48),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _FadeSlideIn(
+                      index: 0,
+                      animate: animate,
+                      child: Image.asset(
+                        'assets/images/dynaispace-logo-mark.png',
+                        width: 72,
+                        height: 72,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Icon(
+                          Icons.auto_awesome,
+                          size: 60,
+                          color: colors.primary,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text('Pilih menu untuk mulai bekerja.'),
-                  const SizedBox(height: 28),
-                  Expanded(
-                    child: GridView.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 350,
-                            mainAxisExtent: 160,
-                            crossAxisSpacing: 20,
-                            mainAxisSpacing: 20,
-                          ),
-                      itemCount: menus.length,
-                      itemBuilder: (context, index) {
-                        final menu = menus[index];
-                        final theme = Theme.of(context);
-                        return InkWell(
-                          onTap: menu.enabled ? menu.action : null,
-                          borderRadius: BorderRadius.circular(
-                            MacMetrics.cardRadius,
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: menu.enabled
-                                  ? (Theme.of(context).brightness ==
-                                            Brightness.light
-                                        ? Colors.white
-                                        : MacColors.surfaceDark)
-                                  : (Theme.of(context).brightness ==
-                                            Brightness.light
-                                        ? MacColors.sidebarLight
-                                        : MacColors.sidebarDark),
-                              borderRadius: BorderRadius.circular(
-                                MacMetrics.cardRadius,
-                              ),
-                              border: Border.all(
-                                color: theme.colorScheme.outlineVariant,
-                              ),
-                              boxShadow: menu.enabled
-                                  ? [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.08,
-                                        ),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  menu.icon,
-                                  size: 40,
-                                  color: menu.enabled
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.secondary,
-                                ),
-                                const SizedBox(width: 16),
-                                Expanded(
-                                  child: Text(
-                                    menu.title,
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w600,
-                                      color: menu.enabled
-                                          ? (Theme.of(context).brightness ==
-                                                    Brightness.light
-                                                ? navy
-                                                : MacColors.textDark)
-                                          : theme.colorScheme.secondary,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
+                    const SizedBox(height: 20),
+                    _FadeSlideIn(
+                      index: 1,
+                      animate: animate,
+                      child: Text(
+                        greeting,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colors.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    _FadeSlideIn(
+                      index: 2,
+                      animate: animate,
+                      child: Text(
+                        'Your space. Your momentum.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 32,
+                          height: 1.15,
+                          fontWeight: FontWeight.w700,
+                          color: colors.primary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _FadeSlideIn(
+                      index: 3,
+                      animate: animate,
+                      child: Text(
+                        'A connected space for your projects, work, documents, and ideas.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    _FadeSlideIn(
+                      index: 4,
+                      animate: animate,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: onCreate,
+                            icon: const Icon(Icons.add, size: 17),
+                            label: const Text('Create new'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => ScaffoldMessenger.of(context)
+                                .showSnackBar(
+                              const SnackBar(
+                                content: Text('Dynai AI akan segera hadir.'),
+                              ),
+                            ),
+                            icon: const Icon(Icons.auto_awesome_outlined,
+                                size: 17),
+                            label: const Text('Ask Dynai AI · coming soon'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 44),
+                    _FadeSlideIn(
+                      index: 5,
+                      animate: animate,
+                      child: Row(
+                        children: [
+                          Icon(Icons.history,
+                              size: 16, color: colors.onSurfaceVariant),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Recent work',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: colors.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (recent.isEmpty)
+                      _FadeSlideIn(
+                        index: 6,
+                        animate: animate,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius:
+                                BorderRadius.circular(MacMetrics.cardRadius),
+                            border: Border.all(color: colors.outlineVariant),
+                          ),
+                          child: Text(
+                            'Belum ada aktivitas. Mulai dengan membuat laporan atau evidence baru.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 13, color: colors.onSurfaceVariant),
+                          ),
+                        ),
+                      )
+                    else
+                      ...List<_RecentItem>.from(recent).asMap().entries.map(
+                            (entry) => _FadeSlideIn(
+                              index: 6 + entry.key,
+                              animate: animate,
+                              child: _RecentTile(item: entry.value),
+                            ),
+                          ),
+                    const SizedBox(height: 32),
+                    _FadeSlideIn(
+                      index: 12,
+                      animate: animate,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: onOpenInspection,
+                              icon: const Icon(Icons.fact_check_outlined),
+                              label: const Text('Work Reports'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: onOpenSla,
+                              icon: const Icon(Icons.photo_library_outlined),
+                              label: const Text('SLA Evidence'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RecentTile extends StatelessWidget {
+  final _RecentItem item;
+  const _RecentTile({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Card(
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: colors.primary.withValues(alpha: 0.12),
+            child: Icon(item.icon, size: 18, color: colors.primary),
+          ),
+          title: Text(
+            item.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            '${item.subtitle} · ${DateFormat('dd MMM yyyy', 'id_ID').format(item.updatedAt)}',
+            style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+          ),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: item.onTap,
+        ),
+      ),
+    );
+  }
+}
+
+class _FadeSlideIn extends StatefulWidget {
+  final int index;
+  final bool animate;
+  final Widget child;
+  const _FadeSlideIn({
+    required this.index,
+    required this.animate,
+    required this.child,
+  });
+
+  @override
+  State<_FadeSlideIn> createState() => _FadeSlideInState();
+}
+
+class _FadeSlideInState extends State<_FadeSlideIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    final reduced = !widget.animate;
+    _controller = AnimationController(
+      vsync: this,
+      duration: reduced
+          ? Duration.zero
+          : Duration(milliseconds: 420 + widget.index * 45),
+    );
+    _animation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    if (reduced) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _animation,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.12),
+          end: Offset.zero,
+        ).animate(_animation),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _AmbientGlow extends StatefulWidget {
+  const _AmbientGlow();
+
+  @override
+  State<_AmbientGlow> createState() => _AmbientGlowState();
+}
+
+class _AmbientGlowState extends State<_AmbientGlow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 9),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => CustomPaint(
+          painter: _GlowPainter(
+            color: colors.primary.withValues(alpha: 0.06 + _controller.value * 0.05),
+            violet: MacColors.accentViolet
+                .withValues(alpha: 0.04 + (1 - _controller.value) * 0.04),
           ),
         ),
       ),
@@ -1050,12 +1374,37 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _MenuItem {
-  final String title;
-  final IconData icon;
-  final bool enabled;
-  final VoidCallback? action;
-  _MenuItem(this.title, this.icon, this.enabled, this.action);
+class _GlowPainter extends CustomPainter {
+  final Color color;
+  final Color violet;
+
+  const _GlowPainter({required this.color, required this.violet});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.4, -0.6),
+          radius: 1.2,
+          colors: [color, Colors.transparent],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0.6, 0.5),
+          radius: 1.0,
+          colors: [violet, Colors.transparent],
+        ).createShader(Offset.zero & size),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlowPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.violet != violet;
 }
 
 class MasterPage extends StatelessWidget {
@@ -6441,15 +6790,13 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Image.asset(
-                              'assets/images/logo_tamesti.png',
+                              'assets/images/dynaispace-logo-mark.png',
                               width: 2200,
                               height: 2200,
                               fit: BoxFit.contain,
                             ),
                             Text(
-                              Platform.isAndroid || Platform.isIOS
-                                  ? 'PT. TAPAS'
-                                  : 'PT. TAMESTI PALIKSSA SEJAHTERA',
+                              'DynaiSpace',
                               style: const TextStyle(
                                 fontSize: 80,
                                 fontWeight: FontWeight.bold,

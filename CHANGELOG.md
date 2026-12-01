@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.5.3-alpha
+
+- Rebranding ke **DynaiSpace** — “Everything works better together.” Logo horizontal/mark, warna brand (blue primary + violet accent), Inter, dan ikon aplikasi Windows/Android baru.
+- Beranda bergaya workspace: sidebar persisten yang bisa collapse, tombol `+ New`, welcome state “Your space. Your momentum.”, recent work dari data nyata, dan menu masa depan berlabel *coming soon* (Projects, Tasks, Documents, Dynai AI).
+- Tema Light/Dark/System diselaraskan dengan token DynaiSpace; rich motion (fade/slide stagger + ambient glow) dengan opsi **Motion minimal** yang menghormati preferensi reduced-motion.
+- Identitas MSIX: `display_name: DynaiSpace`, `publisher: CN=dhyminho`, `identity_name: com.dhyminho.dynaispace`. Endpoint updater dan `applicationId` Android tetap.
+- Versi aplikasi `0.5.3-alpha+1` (MSIX `0.5.3.0`); rilis GitHub `v0.5.3-alpha+1` dengan aset `dynaispace-0.5.3.msix`, `dynaispace-0.5.3.apk`, dan `dynaispace.cer`.
+
 ## v0.5.2-alpha
 
 - Aturan final grid SLA: gap kiri/kanan & atas/bawah 5 pt, kecuali header→foto 10 pt; baris terakhir memakai tinggi natural rasio (4:3 → 194 pt, portrait lebih tinggi) dibatasi sisa halaman.

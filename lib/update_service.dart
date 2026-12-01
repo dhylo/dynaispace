@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'version.dart';
 
 const _releasesUrl =
-    'https://api.github.com/repos/dhylo/tapas-release/releases/latest';
+    'https://api.github.com/repos/dhylo/dynaispace-release/releases/latest';
 
 int _versionNumber(String value) {
   final match = RegExp(r'(\d+)\.(\d+)\.(\d+)').firstMatch(value);
@@ -32,7 +32,7 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
           Uri.parse(_releasesUrl),
           headers: const {
             'Accept': 'application/vnd.github+json',
-            'User-Agent': 'lapbulterbul/$appVersion',
+            'User-Agent': 'dynaispace/$appVersion',
           },
         )
         .timeout(const Duration(seconds: 8));

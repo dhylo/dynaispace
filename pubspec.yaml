@@ -1,7 +1,7 @@
 name: lapbulterbul
-description: "A new Flutter project."
+description: "DynaiSpace - Everything works better together."
 publish_to: 'none'
-version: 0.5.2-alpha+1
+version: 0.5.3-alpha+1
 
 environment:
   sdk: ^3.13.3
@@ -51,13 +51,15 @@ flutter:
 
   assets:
     - assets/images/logo_tamesti.png
+    - assets/images/dynaispace-logo-mark.png
+    - assets/images/dynaispace-logo-horizontal.png
 
 msix_config:
-  display_name: Laporan Kegiatan
-  publisher_display_name: TAPAS
-  identity_name: com.tapas.laporankegiatan
-  msix_version: 0.5.2.0
-  publisher: CN=TAPAS
+  display_name: DynaiSpace
+  publisher_display_name: DynaiSpace
+  identity_name: com.dhyminho.dynaispace
+  msix_version: 0.5.3.0
+  publisher: CN=dhyminho
   logo_path: assets/images/logo_tamesti.png
   capabilities: internetClient
   sign_msix: true

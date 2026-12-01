@@ -1,5 +1,15 @@
 # DECISIONS
 
+## v0.5.3-alpha
+
+- Rebranding mengikuti `DynaiSpace-Brand-Handoff`: brand **DynaiSpace** dengan tagline “Everything works better together.” Fitur existing (inspeksi, SLA, foto/hash/rotasi/recovery, PDF, TTD, preview/print, master data, update checker, offline) tidak diubah atau disederhanakan.
+- Aset logo baru: `dynaispace-logo-mark.png` untuk sidebar collapsed, app icon, launcher Android, dan watermark preview; `dynaispace-logo-horizontal.png` untuk header/sidebar expanded. Ikon Windows/Android digenerate ulang dari logo mark dengan padding persegi agar tidak gepeng.
+- Token warna berpusat di `lib/ui/mac_tokens.dart` (brand navy/blue/cyan/violet + neutral). Primary action memakai blue tanpa gradient; gradient hanya untuk ambient glow beranda. Radius kartu 14 px, kontrol 10 px.
+- Beranda memakai welcome state terpusat dan recent work dari `AppStore.inspections` + `AppStore.slaEvidences` (data nyata, tanpa dummy). Menu yang belum punya halaman (Projects, Tasks, Documents, Dynai AI) ditampilkan berlabel *coming soon* dan tidak melakukan navigasi.
+- Motion: `AnimationController` + `FadeTransition`/`SlideTransition` dengan stagger, serta ambient glow berbasis `CustomPainter` di dalam `RepaintBoundary`. `reducedMotion` disimpan di SharedPreferences dan dikombinasikan dengan `MediaQuery.disableAnimationsOf`.
+- Sesuai persetujuan user, keputusan handoff soal menjaga identity/applicationId/endpoint **di-override untuk MSIX saja**: publisher `CN=dhyminho` dan identity `com.dhyminho.dynaispace`. Android `applicationId` dan endpoint updater tetap agar update Android tidak rusak. Sertifikat baru `dynaispace.cer` ikut rilis.
+- Nama aset rilis: `dynaispace-0.5.3.msix`, `dynaispace-0.5.3.apk`, `dynaispace.cer`; tag dan judul `v0.5.3-alpha+1`. Repo sumber dan distribusi direname menjadi `dhylo/dynaispace` dan `dhylo/dynaispace-release`.
+
 ## v0.5.2-alpha
 
 - Grid SLA final: gap horizontal & vertikal 5 pt; header ke foto diberi spacer eksplisit 10 pt. Tinggi baris terakhir = `259 / smallestAspect` (4:3 = 194 pt, portrait lebih tinggi), clamped ke sisa ruang halaman — tidak lagi memakai seluruh sisa ruang untuk foto landscape.

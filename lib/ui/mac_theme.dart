@@ -53,8 +53,8 @@ ThemeData _macTheme({
     surface: surface,
     onSurface: text,
     surfaceContainerHighest: brightness == Brightness.light
-        ? const Color(0xFFF2F2F4)
-        : const Color(0xFF232325),
+        ? MacColors.sidebarLight
+        : MacColors.sidebarDark,
     onSurfaceVariant: secondary,
     outline: separator,
     outlineVariant: separator,
@@ -109,8 +109,8 @@ ThemeData _macTheme({
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: brightness == Brightness.light
-          ? const Color(0xFFF2F2F4)
-          : const Color(0xFF343436),
+          ? MacColors.sidebarLight
+          : MacColors.surfaceDark,
       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       isDense: true,
       labelStyle: TextStyle(color: secondary, fontSize: 12),
