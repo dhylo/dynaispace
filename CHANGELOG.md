@@ -3,6 +3,7 @@
 ## v0.5.3-alpha
 
 - Rebrand lanjutan: package/binary/folder/branch jadi `dynaispace`, identitas Android/iOS `com.dhyminho.dynaispace`, logo dan ikon transparan.
+- Logo mark ditingkatkan (kontras/saturasi), horizontal logo diperketat (padding internal dikurangi), ikon launcher diregenerasi.
 - Pengaturan **Bahasa Indonesia / English** untuk seluruh antarmuka; teks PDF tetap Bahasa Indonesia agar format dokumen resmi tidak berubah. Pilihan bahasa tersimpan di SharedPreferences.
 - Perbaikan overflow sidebar pada jendela pendek: area menu kini scrollable, footer tetap, dan mode collapsed memakai kontrol ringkas.
 - Path data Windows dikembalikan ke `com.example\lapbulterbul` (`ProductName`), sehingga data lama tetap terbaca setelah rebrand.
