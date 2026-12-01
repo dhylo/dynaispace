@@ -61,16 +61,16 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
           ? MacMetrics.sidebarWidth
           : MacMetrics.sidebarCollapsedWidth,
       color: colors.surfaceContainerHighest,
-      padding: EdgeInsets.fromLTRB(_expanded ? 12 : 6, 12, _expanded ? 12 : 6, 10),
-      child: SafeArea(
-        child: Column(
+      padding: EdgeInsets.fromLTRB(_expanded ? 12 : 6, 12, _expanded ? 12 : 6, 4),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _brandHeader(context),
             const SizedBox(height: 8),
             _newButton(context),
             const SizedBox(height: 8),
-            Expanded(
+            Flexible(
+              fit: FlexFit.loose,
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
                 child: Column(
@@ -102,6 +102,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                 ),
               ),
             ),
+            const Spacer(),
             const SizedBox(height: 4),
             Divider(
               height: 1,
@@ -134,7 +135,6 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
             ],
           ],
         ),
-      ),
     );
   }
 
