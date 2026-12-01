@@ -1,12 +1,14 @@
 # PROJECT MEMORY
 
 ## Setup
-- Working directory: `C:\lapbulterbul`
+- Working directory: `C:\dynaispace`
 - Flutter 3.13.3, SDK ^3.13.3
 - Dependencies: `pdf ^3.11.3`, `printing ^5.14.2`, `image ^4.2.0`
 - Remote: `https://github.com/dhylo/dynaispace.git` (sebelumnya `LAPORAN-KEGIATAN`)
 - Distribusi: `https://github.com/dhylo/dynaispace-release` (sebelumnya `tapas-release`)
-- Branch: `main` (current: `work/v0.5.0-sign`)
+- Branch: `main` (current: `work/dynaispace`)
+- Package: `dynaispace`; Android/iOS identity `com.dhyminho.dynaispace`
+- Windows binary: `dynaispace.exe` (`ProductName` tetap `lapbulterbul` demi data lama)
 - Versi: `0.5.3-alpha+1` (MSIX `0.5.3.0`)
 - Rilis: `v0.5.3-alpha+1` — aset `dynaispace-0.5.3.msix`, `dynaispace-0.5.3.apk`, `dynaispace.cer`
 - Brand: **DynaiSpace** — “Everything works better together.” (`DynaiSpace-Brand-Handoff`)

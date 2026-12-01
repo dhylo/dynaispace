@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lapbulterbul/main.dart';
+import 'package:dynaispace/main.dart';
 
 void main() {
   Inspection buildInspection({

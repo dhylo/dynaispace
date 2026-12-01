@@ -2,6 +2,8 @@
 
 ## v0.5.3-alpha
 
+- Rebrand lanjutan: package Flutter `dynaispace`, identitas Android/iOS `com.dhyminho.dynaispace`, binary Windows `dynaispace.exe`, folder kerja `C:\dynaispace`, dan branch `work/dynaispace`. `ProductName` Windows sengaja tetap `lapbulterbul` agar path data lama tidak berubah. Karena `applicationId` Android berubah, data Android lama tidak terbaca (belum ada user test).
+- Logo dibuat transparan: mark dari background putih, horizontal dirender ulang dari mark + Inter (varian light navy / dark putih). Ikon Windows dan Android digenerate dari mark transparan tanpa background.
 - Lokalisasi memakai peta string ringan di `lib/l10n/app_strings.dart` + `AppLocale.current` (global) dan `AppStore.locale` (prefs `locale`). Semua teks UI melewati `tr()`; teks PDF sengaja tidak melewatinya supaya dokumen tetap Bahasa Indonesia. Nilai data (`Draft`, `Selesai`, nama unit/lokasi) tidak diterjemahkan agar JSON lama tetap kompatibel.
 - Sidebar: menu dibungkus `Flexible + SingleChildScrollView`, footer fixed; mode collapsed memakai `IconButton` dan ikon lebih kecil untuk menghilangkan overflow vertikal 39 px dan horizontal 8 px.
 - `ProductName` Windows dikembalikan ke `lapbulterbul` agar `path_provider` membaca folder data lama. Data sudah disalin ke folder sementara `DynaiSpace` untuk kondisi aplikasi lama yang masih terpasang.

@@ -1,4 +1,4 @@
-name: lapbulterbul
+name: dynaispace
 description: "DynaiSpace - Everything works better together."
 publish_to: 'none'
 version: 0.5.3-alpha+1
@@ -53,6 +53,8 @@ flutter:
     - assets/images/logo_tamesti.png
     - assets/images/dynaispace-logo-mark.png
     - assets/images/dynaispace-logo-horizontal.png
+    - assets/images/dynaispace-logo-horizontal-light.png
+    - assets/images/dynaispace-logo-horizontal-dark.png
 
 msix_config:
   display_name: DynaiSpace

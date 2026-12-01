@@ -134,31 +134,34 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
     return Row(
       mainAxisSize: MainAxisSize.max,
       children: [
-        Image.asset(
-          'assets/images/dynaispace-logo-mark.png',
-          width: _expanded ? 28 : 20,
-          height: _expanded ? 28 : 20,
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => Icon(
-            Icons.auto_awesome,
-            size: _expanded ? 24 : 18,
-            color: colors.primary,
-          ),
-        ),
-        if (_expanded) ...[
-          const SizedBox(width: 8),
+        if (_expanded)
           Expanded(
-            child: Text(tr('DynaiSpace'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: colors.onSurface,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+            child: Image.asset(
+              Theme.of(context).brightness == Brightness.light
+                  ? 'assets/images/dynaispace-logo-horizontal-light.png'
+                  : 'assets/images/dynaispace-logo-horizontal-dark.png',
+              height: 54,
+              fit: BoxFit.contain,
+              alignment: Alignment.centerLeft,
+              errorBuilder: (_, _, _) => Image.asset(
+                'assets/images/dynaispace-logo-mark.png',
+                width: 28,
+                height: 28,
               ),
             ),
+          )
+        else
+          Image.asset(
+            'assets/images/dynaispace-logo-mark.png',
+            width: 20,
+            height: 20,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => Icon(
+              Icons.auto_awesome,
+              size: 18,
+              color: colors.primary,
+            ),
           ),
-        ],
         if (!_expanded) const SizedBox(width: 2),
         IconButton(
           tooltip: tr(_expanded ? 'Ciutkan sidebar' : 'Luas sidebar'),
