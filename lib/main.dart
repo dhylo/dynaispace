@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -245,6 +246,11 @@ class App extends StatelessWidget {
               supportedLocales: const [
                 Locale('id', 'ID'),
                 Locale('en', 'US'),
+              ],
+              localizationsDelegates: [
+                ...GlobalMaterialLocalizations.delegates,
+                GlobalWidgetsLocalizations.delegate,
+                ...GlobalCupertinoLocalizations.delegates,
               ],
               scrollBehavior: const _MacScrollBehavior(),
               theme: macLightTheme(),
