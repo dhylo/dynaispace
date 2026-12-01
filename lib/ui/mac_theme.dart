@@ -117,15 +117,23 @@ ThemeData _macTheme({
       hintStyle: TextStyle(color: secondary, fontSize: 13),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: separator),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: separator),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
         borderSide: BorderSide(color: accent, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+        borderSide: BorderSide(color: danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+        borderSide: BorderSide(color: danger, width: 1.5),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(

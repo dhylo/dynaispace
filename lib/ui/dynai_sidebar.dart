@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_strings.dart';
 import '../update_service.dart';
@@ -105,22 +106,24 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
             _themeSwitch(context),
             const SizedBox(height: 6),
             _motionSwitch(context),
+            _updateSwitch(context),
             if (_expanded) ...[
               const SizedBox(height: 4),
               Padding(
                 padding: const EdgeInsets.only(left: 10),
-                child: TextButton.icon(
-                  onPressed: () => checkForUpdate(context, force: true),
-                  icon: const Icon(Icons.system_update, size: 14),
-                  label: Text(
-                    tr('Cek Update'),
-                    style: const TextStyle(fontSize: 11),
+                child: InkWell(
+                  onTap: () => _openRepo(context),
+                  borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+                  child: Text(
+                    'v$appVersion · DynaiSpace',
+                    style: TextStyle(
+                      color: colors.primary,
+                      fontSize: 10,
+                      decoration: TextDecoration.underline,
+                      decorationColor: colors.primary,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                'v$appVersion · DynaiSpace',
-                style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10),
               ),
             ],
           ],
@@ -443,5 +446,55 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
         ),
       ),
     );
+  }
+
+  Widget _updateSwitch(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    if (!_expanded) {
+      return IconButton(
+        tooltip: tr('Cek Update'),
+        onPressed: () => checkForUpdate(context, force: true),
+        icon: const Icon(Icons.system_update, size: 16),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+      child: InkWell(
+        onTap: () => checkForUpdate(context, force: true),
+        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+        child: Container(
+          height: 28,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+            border: Border.all(color: colors.outlineVariant),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.system_update,
+                size: 14,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  tr('Cek Update'),
+                  style: TextStyle(fontSize: 11, color: colors.onSurface),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openRepo(BuildContext context) async {
+    final uri = Uri.parse('https://github.com/dhylo/dynaispace-release');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
   }
 }
