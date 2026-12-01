@@ -8,7 +8,8 @@
 - Beranda memakai welcome state terpusat dan recent work dari `AppStore.inspections` + `AppStore.slaEvidences` (data nyata, tanpa dummy). Menu yang belum punya halaman (Projects, Tasks, Documents, Dynai AI) ditampilkan berlabel *coming soon* dan tidak melakukan navigasi.
 - Motion: `AnimationController` + `FadeTransition`/`SlideTransition` dengan stagger, serta ambient glow berbasis `CustomPainter` di dalam `RepaintBoundary`. `reducedMotion` disimpan di SharedPreferences dan dikombinasikan dengan `MediaQuery.disableAnimationsOf`.
 - Sesuai persetujuan user, keputusan handoff soal menjaga identity/applicationId/endpoint **di-override untuk MSIX saja**: publisher `CN=dhyminho` dan identity `com.dhyminho.dynaispace`. Android `applicationId` dan endpoint updater tetap agar update Android tidak rusak. Sertifikat baru `dynaispace.cer` ikut rilis.
-- Nama aset rilis: `dynaispace-0.5.3.msix`, `dynaispace-0.5.3.apk`, `dynaispace.cer`; tag dan judul `v0.5.3-alpha+1`. Repo sumber dan distribusi direname menjadi `dhylo/dynaispace` dan `dhylo/dynaispace-release`.
+- Nama aset rilis: `dynaispace-0.5.3.msix`, `dynaispace-0.5.3.apk`, `dynaispace.cer`; tag `v0.5.3-alpha` dan judul `v0.5.3-alpha+1` (GitHub API menolak `+` pada `tag_name`). Repo sumber dan distribusi direname menjadi `dhylo/dynaispace` dan `dhylo/dynaispace-release`.
+- Build MSIX memakai sertifikat code-signing buatan sendiri (`build/certs/dynaispace.pfx`, subject `CN=dhyminho`, password tidak disimpan di repo). Perintah: `dart run msix:create --certificate-path build/certs/dynaispace.pfx --certificate-password <rahasia>`. Tanpa argumen tersebut `msix` memakai test certificate bawaan sehingga Publisher di manifest tidak cocok dengan `CN=dhyminho`.
 
 ## v0.5.2-alpha
 
