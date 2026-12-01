@@ -10,6 +10,8 @@
 - Versi: `0.5.3-alpha+1` (MSIX `0.5.3.0`)
 - Rilis: `v0.5.3-alpha+1` — aset `dynaispace-0.5.3.msix`, `dynaispace-0.5.3.apk`, `dynaispace.cer`
 - Brand: **DynaiSpace** — “Everything works better together.” (`DynaiSpace-Brand-Handoff`)
+- Bahasa UI: `id` / `en` via `AppStore.locale` + `lib/l10n/app_strings.dart`; PDF tetap Bahasa Indonesia.
+- Data Windows: `ProductName = lapbulterbul` agar prefs/foto tetap di `AppData\Roaming\com.example\lapbulterbul\`.
 
 - Catatan UI: SnackBar 10 detik + tombol Tutup/Buka (`showAppSnack`); thumbnail pakai `safeImageMemory` (validasi + errorBuilder); watermark canvas besar transparan di belakang kertas.
 

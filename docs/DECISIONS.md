@@ -2,6 +2,9 @@
 
 ## v0.5.3-alpha
 
+- Lokalisasi memakai peta string ringan di `lib/l10n/app_strings.dart` + `AppLocale.current` (global) dan `AppStore.locale` (prefs `locale`). Semua teks UI melewati `tr()`; teks PDF sengaja tidak melewatinya supaya dokumen tetap Bahasa Indonesia. Nilai data (`Draft`, `Selesai`, nama unit/lokasi) tidak diterjemahkan agar JSON lama tetap kompatibel.
+- Sidebar: menu dibungkus `Flexible + SingleChildScrollView`, footer fixed; mode collapsed memakai `IconButton` dan ikon lebih kecil untuk menghilangkan overflow vertikal 39 px dan horizontal 8 px.
+- `ProductName` Windows dikembalikan ke `lapbulterbul` agar `path_provider` membaca folder data lama. Data sudah disalin ke folder sementara `DynaiSpace` untuk kondisi aplikasi lama yang masih terpasang.
 - Rebranding mengikuti `DynaiSpace-Brand-Handoff`: brand **DynaiSpace** dengan tagline “Everything works better together.” Fitur existing (inspeksi, SLA, foto/hash/rotasi/recovery, PDF, TTD, preview/print, master data, update checker, offline) tidak diubah atau disederhanakan.
 - Aset logo baru: `dynaispace-logo-mark.png` untuk sidebar collapsed, app icon, launcher Android, dan watermark preview; `dynaispace-logo-horizontal.png` untuk header/sidebar expanded. Ikon Windows/Android digenerate ulang dari logo mark dengan padding persegi agar tidak gepeng.
 - Token warna berpusat di `lib/ui/mac_tokens.dart` (brand navy/blue/cyan/violet + neutral). Primary action memakai blue tanpa gradient; gradient hanya untuk ambient glow beranda. Radius kartu 14 px, kontrol 10 px.

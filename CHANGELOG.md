@@ -2,6 +2,9 @@
 
 ## v0.5.3-alpha
 
+- Pengaturan **Bahasa Indonesia / English** untuk seluruh antarmuka; teks PDF tetap Bahasa Indonesia agar format dokumen resmi tidak berubah. Pilihan bahasa tersimpan di SharedPreferences.
+- Perbaikan overflow sidebar pada jendela pendek: area menu kini scrollable, footer tetap, dan mode collapsed memakai kontrol ringkas.
+- Path data Windows dikembalikan ke `com.example\lapbulterbul` (`ProductName`), sehingga data lama tetap terbaca setelah rebrand.
 - Rebranding ke **DynaiSpace** — “Everything works better together.” Logo horizontal/mark, warna brand (blue primary + violet accent), Inter, dan ikon aplikasi Windows/Android baru.
 - Beranda bergaya workspace: sidebar persisten yang bisa collapse, tombol `+ New`, welcome state “Your space. Your momentum.”, recent work dari data nyata, dan menu masa depan berlabel *coming soon* (Projects, Tasks, Documents, Dynai AI).
 - Tema Light/Dark/System diselaraskan dengan token DynaiSpace; rich motion (fade/slide stagger + ambient glow) dengan opsi **Motion minimal** yang menghormati preferensi reduced-motion.
