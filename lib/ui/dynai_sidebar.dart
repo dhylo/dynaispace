@@ -136,30 +136,44 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
       children: [
         if (_expanded)
           Expanded(
-            child: Image.asset(
-              Theme.of(context).brightness == Brightness.light
-                  ? 'assets/images/dynaispace-logo-horizontal-light.png'
-                  : 'assets/images/dynaispace-logo-horizontal-dark.png',
-              height: 54,
-              fit: BoxFit.contain,
-              alignment: Alignment.centerLeft,
-              errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/dynaispace-logo-mark.png',
-                width: 28,
-                height: 28,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 40),
+              child: Image.asset(
+                Theme.of(context).brightness == Brightness.light
+                    ? 'assets/images/dynaispace-logo-horizontal-light.png'
+                    : 'assets/images/dynaispace-logo-horizontal-dark.png',
+                height: 40,
+                fit: BoxFit.contain,
+                alignment: Alignment.centerLeft,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, _, _) => Image.asset(
+                  'assets/images/dynaispace-logo-mark.png',
+                  width: 28,
+                  height: 28,
+                ),
               ),
             ),
           )
         else
-          Image.asset(
-            'assets/images/dynaispace-logo-mark.png',
-            width: 20,
-            height: 20,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => Icon(
-              Icons.auto_awesome,
-              size: 18,
-              color: colors.primary,
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: colors.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: Image.asset(
+              'assets/images/dynaispace-logo-mark.png',
+              width: 22,
+              height: 22,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, _, _) => Icon(
+                Icons.auto_awesome,
+                size: 18,
+                color: colors.primary,
+              ),
             ),
           ),
         if (!_expanded) const SizedBox(width: 2),
