@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dynaispace/main.dart';
+import 'package:dynaispace/models/inspection.dart';
 
 void main() {
   Inspection buildInspection({

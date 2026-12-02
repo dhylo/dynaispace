@@ -31,6 +31,12 @@ import 'ui/mac_tokens.dart';
 import 'ui/mac_widgets.dart';
 import 'signing.dart';
 import 'update_service.dart';
+import 'work_exchange.dart';
+import 'models/common.dart';
+import 'models/inspection.dart';
+import 'models/sla_evidence.dart';
+import 'models/unit.dart';
+import 'storage/image_storage.dart';
 
 
 const navy = Color(0xFF12345B);
@@ -168,14 +174,6 @@ const _seedUnitData = <List<String>>[
 final dates = DateFormat('dd/MM/yyyy');
 final fullDates = DateFormat('EEEE, dd MMMM yyyy', 'id_ID');
 
-// Helper sanitasi teks
-String _clean(String? input) => (input ?? '')
-    .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
-    .trim()
-    .replaceAll(RegExp(r'\s+'), ' ');
-
-String _cleanMultiline(String? input) =>
-    (input ?? '').replaceAll('\r', '').trim();
 
 int compareInspectionsForList(Inspection a, Inspection b) {
   if (a.isFinalized != b.isFinalized) {
@@ -433,328 +431,6 @@ class StoreScope extends InheritedNotifier<AppStore> {
   }
 }
 
-String _locationId(String name) {
-  final slug = _clean(name)
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '_');
-  return 'location_${slug.isEmpty ? 'general' : slug}';
-}
-
-class Location {
-  String id;
-  String name;
-
-  Location({required this.id, required String name}) : name = _clean(name);
-
-  Map<String, dynamic> toJson() => {'id': id, 'name': name};
-
-  factory Location.fromJson(Map<String, dynamic> json) {
-    return Location(id: json['id'] as String, name: json['name'] as String);
-  }
-}
-
-class Unit {
-  String id;
-  String name;
-  String locationId;
-
-  Unit({required this.id, required String name, required this.locationId})
-    : name = _clean(name);
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'locationId': locationId,
-  };
-
-  factory Unit.fromJson(Map<String, dynamic> json) {
-    final legacyCode = _clean(json['code'] as String?);
-    return Unit(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      locationId: (json['locationId'] as String?)?.trim().isNotEmpty == true
-          ? json['locationId'] as String
-          : _locationId(legacyCode),
-    );
-  }
-}
-
-class Staff {
-  String id;
-  String name;
-  String position;
-  String? signature; // base64 PNG
-
-  Staff({
-    required this.id,
-    required String name,
-    String position = '',
-    this.signature,
-  }) : name = _clean(name),
-       position = _clean(position);
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'position': position,
-    'signature': signature,
-  };
-  factory Staff.fromJson(Map<String, dynamic> json) {
-    return Staff(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      position: (json['position'] ?? '') as String,
-      signature: json['signature'] as String?,
-    );
-  }
-}
-
-class Pic {
-  String id;
-  String name;
-  String position;
-
-  Pic({required this.id, required String name, String position = ''})
-    : name = _clean(name),
-      position = _clean(position);
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'name': name,
-    'position': position,
-  };
-
-  factory Pic.fromJson(Map<String, dynamic> json) {
-    return Pic(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      position: (json['position'] ?? '') as String,
-    );
-  }
-}
-
-// ---- Evidence SLA Bulanan ----
-const _slaPointTitles = <String>[
-  'PELAKSANAAN KEGIATAN PENGAMANAN (PATROL CHECK)',
-  'PENGAMANAN KEGIATAN KHUSUS AREA PLN',
-  'PENGAMANAN KEGIATAN KHUSUS DILUAR AREA PLN',
-  'KEGIATAN VERIFIKASI BUKU TAMU LOBBY',
-  'KEGIATAN VERIFIKASI BUKU TAMU (PELAYANAN)',
-  'BERITA ACARA FORCE MAJURE',
-  'LAPORAN KENDARAAN KELUAR MASUK',
-  'SIMULASI TANGGAP DARURAT',
-  'KEBUGARAN / BINJAS',
-  'PEMERIKSAAN INSTALASI DAN PINTU',
-  'PENGAWASAN & PEMANTAUAN CCTV',
-];
-
-const _slaDefaultLocation = 'UP3 PINRANG & ULP TERSEBAR';
-const _customLocationValue = '__custom_location__';
-
-class SlaPoint {
-  final String judul;
-  List<String> fotos;
-  bool noActivity;
-
-  SlaPoint({
-    required this.judul,
-    List<String>? fotos,
-    this.noActivity = false,
-  }) : fotos = List<String>.from(fotos ?? const []);
-
-  Map<String, dynamic> toJson() => {
-    'judul': judul,
-    'fotos': fotos,
-    'noActivity': noActivity,
-  };
-
-  factory SlaPoint.fromJson(Map<String, dynamic> json) {
-    return SlaPoint(
-      judul: (json['judul'] ?? '') as String,
-      fotos: (json['fotos'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          const [],
-      noActivity: (json['noActivity'] ?? false) as bool,
-    );
-  }
-}
-
-class SlaEvidence {
-  String id;
-  DateTime bulan;
-  String lokasi;
-  List<SlaPoint> points;
-  DateTime updatedAt;
-  bool isFinalized;
-
-  SlaEvidence({
-    required this.id,
-    DateTime? bulan,
-    String lokasi = _slaDefaultLocation,
-    List<SlaPoint>? points,
-    DateTime? updatedAt,
-    this.isFinalized = false,
-  }) : bulan = bulan ?? DateTime(DateTime.now().year, DateTime.now().month),
-       lokasi = _clean(lokasi),
-       points = points ?? defaultSlaPoints(),
-       updatedAt = updatedAt ?? DateTime.now();
-
-  static List<SlaPoint> defaultSlaPoints() =>
-      _slaPointTitles.map((t) => SlaPoint(judul: t)).toList();
-
-  String get bulanLabel {
-    final formatter = DateFormat('MMMM yyyy', 'id_ID');
-    return formatter.format(bulan);
-  }
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'bulan': bulan.toIso8601String(),
-    'lokasi': lokasi,
-    'points': points.map((e) => e.toJson()).toList(),
-    'updatedAt': updatedAt.toIso8601String(),
-    'isFinalized': isFinalized,
-  };
-
-  factory SlaEvidence.fromJson(Map<String, dynamic> json) {
-    final rawPoints = json['points'] as List<dynamic>?;
-    final points = rawPoints != null
-        ? rawPoints
-            .map((e) => SlaPoint.fromJson(Map<String, dynamic>.from(e)))
-            .toList()
-        : SlaEvidence.defaultSlaPoints();
-    return SlaEvidence(
-      id: json['id'] as String,
-      bulan: DateTime.tryParse(json['bulan'] as String? ?? '') ??
-          DateTime(DateTime.now().year, DateTime.now().month),
-      lokasi: (json['lokasi'] ?? _slaDefaultLocation) as String,
-      points: points.length == 11 ? points : SlaEvidence.defaultSlaPoints(),
-      updatedAt:
-          DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
-          DateTime.now(),
-      isFinalized: (json['isFinalized'] ?? false) as bool,
-    );
-  }
-}
-
-class Finding {
-  String text;
-  String? picId;
-  DateTime? target;
-  Finding({String text = '', this.picId, this.target}) : text = _clean(text);
-
-  Map<String, dynamic> toJson() => {
-    'text': text,
-    'picId': picId,
-    'target': target?.toIso8601String(),
-  };
-  factory Finding.fromJson(Map<String, dynamic> json) {
-    return Finding(
-      text: (json['text'] ?? '') as String,
-      picId: json['picId'] as String?,
-      target: json['target'] == null
-          ? null
-          : DateTime.tryParse(json['target'] as String),
-    );
-  }
-}
-
-class Inspection {
-  String id;
-  DateTime date;
-  DateTime updatedAt;
-  String unitId;
-  List<Finding> findings;
-  String notes;
-  String? picSignerId;
-  String? signature;
-  String compositeImage;
-  List<String> images;
-  double? sigX;
-  double? sigY;
-  double? sigW;
-  bool sigAbsolute;
-  bool signatureCropped;
-  bool sigPosV2;
-  int sigLayoutVersion;
-  bool showSignature;
-  bool isFinalized;
-
-  Inspection({
-    required this.id,
-    required this.date,
-    DateTime? updatedAt,
-    required this.unitId,
-    required this.findings,
-    String notes = '',
-    this.picSignerId,
-    this.signature,
-    this.compositeImage = '',
-    this.images = const [],
-    this.sigX,
-    this.sigY,
-    this.sigW,
-    this.sigAbsolute = false,
-    this.signatureCropped = false,
-    this.sigPosV2 = false,
-    this.sigLayoutVersion = 0,
-    this.showSignature = true,
-    this.isFinalized = false,
-  }) : updatedAt = updatedAt ?? date,
-       notes = _cleanMultiline(notes);
-
-  Map<String, dynamic> toJson() => {
-    'id': id,
-    'date': date.toIso8601String(),
-    'updatedAt': updatedAt.toIso8601String(),
-    'unitId': unitId,
-    'findings': findings.map((item) => item.toJson()).toList(),
-    'notes': notes,
-    'picSignerId': picSignerId,
-    'signature': signature,
-    'compositeImage': compositeImage,
-    'images': images,
-    'sigX': sigX,
-    'sigY': sigY,
-    'sigW': sigW,
-    'sigAbsolute': sigAbsolute,
-    'signatureCropped': signatureCropped,
-    'sigPosV2': sigPosV2,
-    'sigLayoutVersion': sigLayoutVersion,
-    'showSignature': showSignature,
-    'isFinalized': isFinalized,
-  };
-
-  factory Inspection.fromJson(Map<String, dynamic> json) {
-    final rawFindings = (json['findings'] as List<dynamic>? ?? []);
-    return Inspection(
-      id: json['id'] as String,
-      date: DateTime.parse(json['date'] as String),
-      updatedAt:
-          DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
-          DateTime.parse(json['date'] as String),
-      unitId: json['unitId'] as String,
-      findings: rawFindings
-          .map((item) => Finding.fromJson(Map<String, dynamic>.from(item)))
-          .toList(),
-      notes: (json['notes'] ?? '') as String,
-      picSignerId: json['picSignerId'] as String?,
-      signature: json['signature'] as String?,
-      compositeImage: (json['compositeImage'] ?? '') as String,
-      images: (json['images'] as List<dynamic>? ?? []).cast<String>(),
-      sigX: json['sigX'] as double?,
-      sigY: json['sigY'] as double?,
-      sigW: json['sigW'] as double?,
-      sigAbsolute: json['sigAbsolute'] as bool? ?? false,
-      signatureCropped: json['signatureCropped'] as bool? ?? false,
-      sigPosV2: json['sigPosV2'] as bool? ?? false,
-      sigLayoutVersion: json['sigLayoutVersion'] as int? ?? 0,
-      showSignature: json['showSignature'] as bool? ?? true,
-      isFinalized: json['isFinalized'] as bool? ?? false,
-    );
-  }
-}
 
 class AppStore extends ChangeNotifier {
   final SharedPreferences prefs;
@@ -805,9 +481,9 @@ class AppStore extends ChangeNotifier {
         final migratedLocations = <String, Location>{};
         for (final raw in rawUnits) {
           final json = Map<String, dynamic>.from(raw);
-          final legacyCode = _clean(json['code'] as String?);
+          final legacyCode = clean(json['code'] as String?);
           if (legacyCode.isNotEmpty) {
-            final id = _locationId(legacyCode);
+            final id = locationIdForName(legacyCode);
             migratedLocations[id] = Location(id: id, name: legacyCode);
           }
         }
@@ -1720,7 +1396,7 @@ class _LocationDialogState extends State<_LocationDialog> {
             Navigator.pop(
               context,
               Location(
-                id: widget.value?.id ?? _locationId(_controller.text),
+                id: widget.value?.id ?? locationIdForName(_controller.text),
                 name: _controller.text,
               ),
             );
@@ -1743,7 +1419,7 @@ Future<void> seedUnits(BuildContext context) async {
     final name = row[0];
     final locationName = row[1];
     baseLocations.add(locationName);
-    final locationId = _locationId(locationName);
+    final locationId = locationIdForName(locationName);
     if (!store.locations.any((item) => item.id == locationId)) {
       store.locations.add(Location(id: locationId, name: locationName));
       changed = true;
@@ -1764,7 +1440,7 @@ Future<void> seedUnits(BuildContext context) async {
   // Lokasi gabungan dipakai dropdown Lokasi Umum SLA.
   for (final base in baseLocations) {
     final combined = '$base & ULP TERSEBAR';
-    final id = _locationId(combined);
+    final id = locationIdForName(combined);
     if (!store.locations.any((item) => item.id == id)) {
       store.locations.add(Location(id: id, name: combined));
       changed = true;
@@ -2921,6 +2597,34 @@ class _InspectionListPageState extends State<InspectionListPage> {
       onSelected: (value) => _navigateMacMenu(context, value),
       title: tr('Inspeksi Bulanan'),
       actions: [
+        OutlinedButton.icon(
+          onPressed: () async {
+            final result = await FilePicker.platform.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: ['json'],
+            );
+            if (result == null || result.files.single.path == null) return;
+            try {
+              final bytes = await File(result.files.single.path!).readAsBytes();
+              final envelope = WorkEnvelope.fromBytes(bytes);
+              final imported = await WorkExchange.importInspections(envelope);
+              for (final item in imported) {
+                store.inspections.add(item);
+              }
+              await store.saveAll();
+              if (mounted) {
+                showAppSnack(context, tr('Import berhasil'));
+              }
+            } catch (e) {
+              if (mounted) {
+                showAppSnack(context, '${tr('File tidak valid')}: $e');
+              }
+            }
+          },
+          icon: const Icon(Icons.file_upload_outlined, size: 16),
+          label: Text(tr('Impor')),
+        ),
+        const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: addInspection,
           icon: const Icon(Icons.add, size: 16),
@@ -3090,6 +2794,28 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                 ),
                               ),
                               const SizedBox(width: 4),
+                              IconButton(
+                                tooltip: tr('Ekspor'),
+                                onPressed: () async {
+                                  final envelope = await WorkExchange.exportInspection(item);
+                                  final bytes = envelope.toBytes();
+                                  final base = 'INSPEKSI ${item.id}';
+                                  final result = await FilePicker.platform.saveFile(
+                                    dialogTitle: tr('Ekspor'),
+                                    fileName: '$base.json',
+                                    type: FileType.custom,
+                                    allowedExtensions: ['json'],
+                                    bytes: bytes,
+                                  );
+                                  if (result != null && mounted) {
+                                    showAppSnack(context, tr('Export berhasil'));
+                                  }
+                                },
+                                icon: const Icon(
+                                  Icons.file_download_outlined,
+                                  size: 20,
+                                ),
+                              ),
                               IconButton(
                                 tooltip: tr('Lihat PDF'),
                                 onPressed: () => openPdf(context, item),
@@ -4365,34 +4091,6 @@ void showInfo(BuildContext context, String text) {
   );
 }
 
-bool isValidImageBytes(Uint8List bytes) {
-  if (bytes.length < 8) return false;
-  if (bytes[0] == 0x89 &&
-      bytes[1] == 0x50 &&
-      bytes[2] == 0x4E &&
-      bytes[3] == 0x47) {
-    return true; // PNG
-  }
-  if (bytes[0] == 0xFF && bytes[1] == 0xD8) return true; // JPEG
-  if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46) return true; // GIF
-  if (bytes.length > 11 &&
-      bytes[0] == 0x52 &&
-      bytes[1] == 0x49 &&
-      bytes[2] == 0x46 &&
-      bytes[3] == 0x46 &&
-      bytes[8] == 0x57 &&
-      bytes[9] == 0x45 &&
-      bytes[10] == 0x42 &&
-      bytes[11] == 0x50) {
-    return true; // WEBP
-  }
-  // Format lain yang didukung package `image` (mis. BMP) tetap dianggap valid.
-  try {
-    return img.decodeImage(bytes) != null;
-  } catch (_) {
-    return false;
-  }
-}
 
 void showAppSnack(
   BuildContext context,
@@ -4432,87 +4130,6 @@ Widget safeImageMemory(
   );
 }
 
-class ImageStorage {
-  static Future<String> get _localPath async {
-    final directory = await getApplicationSupportDirectory();
-    return directory.path;
-  }
-
-  static Future<File> _localFile(String name) async {
-    final path = await _localPath;
-    final dir = Directory(p.join(path, 'images'));
-    if (!await dir.exists()) await dir.create(recursive: true);
-    return File(p.join(dir.path, name));
-  }
-
-  static Future<String> saveImage(String base64Data) async {
-    final bytes = base64Decode(base64Data);
-    if (!isValidImageBytes(bytes)) return '';
-    final hash = sha256.convert(bytes).toString();
-    final file = await _localFile('$hash.png');
-    if (!await file.exists()) {
-      await file.writeAsBytes(bytes);
-    }
-    return hash;
-  }
-
-  static Future<String?> loadImageFilename(String hash) async {
-    final path = await _localPath;
-    final file = File(p.join(path, 'images', '$hash.png'));
-    if (await file.exists()) {
-      return hash;
-    }
-    return null;
-  }
-
-  static final Map<String, Uint8List> _cache = {};
-  static const int _maxCache = 32;
-
-  static void _remember(String key, Uint8List bytes) {
-    if (bytes.isEmpty || _cache.containsKey(key)) return;
-    if (_cache.length >= _maxCache) _cache.remove(_cache.keys.first);
-    _cache[key] = bytes;
-  }
-
-  static Future<Uint8List> loadImage(String input) async {
-    final cached = _cache[input];
-    if (cached != null) return cached;
-
-    late Uint8List result;
-    if (input.length == 64 && RegExp(r'^[a-fA-F0-9]+$').hasMatch(input)) {
-      // Likely hash filename
-      final path = await _localPath;
-      final file = File(p.join(path, 'images', '$input.png'));
-      if (await file.exists()) {
-        result = await file.readAsBytes();
-        _remember(input, result);
-        return result;
-      }
-    }
-    if (input.startsWith('file://')) {
-      final path = input.substring(7);
-      final file = File(path);
-      if (await file.exists()) {
-        result = await file.readAsBytes();
-        _remember(input, result);
-        return result;
-      }
-    }
-    try {
-      result = base64Decode(input);
-    } catch (_) {
-      result = Uint8List(0);
-    }
-    _remember(input, result);
-    return result;
-  }
-
-  static Future<void> deleteImage(String hash) async {
-    _cache.remove(hash);
-    final file = await _localFile('$hash.png');
-    if (await file.exists()) await file.delete();
-  }
-}
 
 // Putar foto 90° dan simpan sebagai byte PNG baru (lossless).
 Future<String> rotatePhotoHash(String hash, int degrees) async {
@@ -5635,6 +5252,35 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
       title: tr('Evidence SLA'),
       subtitle: tr('Daftar Laporan'),
       actions: [
+        OutlinedButton.icon(
+          onPressed: () async {
+            final result = await FilePicker.platform.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: ['json'],
+            );
+            if (result == null || result.files.single.path == null) return;
+            try {
+              final bytes = await File(result.files.single.path!).readAsBytes();
+              final envelope = WorkEnvelope.fromBytes(bytes);
+              final imported = await WorkExchange.importSlaEvidences(envelope);
+              for (final item in imported) {
+                store.slaEvidences.add(item);
+              }
+              await store.saveAll();
+              if (mounted) {
+                showAppSnack(context, tr('Import berhasil'));
+                setState(() {});
+              }
+            } catch (e) {
+              if (mounted) {
+                showAppSnack(context, '${tr('File tidak valid')}: $e');
+              }
+            }
+          },
+          icon: const Icon(Icons.file_upload_outlined, size: 16),
+          label: Text(tr('Impor')),
+        ),
+        const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: () {
             final newEv = SlaEvidence(
@@ -5777,6 +5423,28 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              IconButton(
+                                tooltip: tr('Ekspor'),
+                                onPressed: () async {
+                                  final envelope = await WorkExchange.exportSlaEvidence(ev);
+                                  final bytes = envelope.toBytes();
+                                  final base = 'SLA ${ev.id}';
+                                  final result = await FilePicker.platform.saveFile(
+                                    dialogTitle: tr('Ekspor'),
+                                    fileName: '$base.json',
+                                    type: FileType.custom,
+                                    allowedExtensions: ['json'],
+                                    bytes: bytes,
+                                  );
+                                  if (result != null && mounted) {
+                                    showAppSnack(context, tr('Export berhasil'));
+                                  }
+                                },
+                                icon: const Icon(
+                                  Icons.file_download_outlined,
+                                  size: 20,
+                                ),
+                              ),
                               IconButton(
                                 tooltip: tr('Lihat PDF'),
                                 onPressed: () => Navigator.push(
@@ -6572,7 +6240,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                       DropdownButtonFormField<String>(
                         isExpanded: true,
                         initialValue: showCustomLocation
-                            ? _customLocationValue
+                            ? customLocationValue
                             : (currentLocation.isEmpty ? null : currentLocation),
                         decoration: InputDecoration(
                           labelText: tr('Lokasi Umum'),
@@ -6589,14 +6257,14 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                             ),
                           ),
                           DropdownMenuItem<String>(
-                            value: _customLocationValue,
+                            value: customLocationValue,
                             child: Text(tr('Lainnya...')),
                           ),
                         ],
                         onChanged: (value) {
                           if (value == null) return;
                           setState(() {
-                            if (value == _customLocationValue) {
+                            if (value == customLocationValue) {
                               _customLocation = true;
                               if (locationNames.contains(_locController.text.trim())) {
                                 _locController.clear();

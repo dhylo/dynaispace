@@ -242,6 +242,18 @@ const Map<String, String> _en = {
   'Master Lokasi': 'Location Master',
   'PIC': 'PIC',
   'PIC penanggung jawab temuan inspeksi': 'PIC responsible for inspection findings',
+
+  // Export/Import
+  'Ekspor': 'Export',
+  'Impor': 'Import',
+  'Impor Pekerjaan': 'Import Work',
+  'File tidak valid': 'Invalid file',
+  'Pilih file JSON untuk diimpor': 'Choose JSON file to import',
+  'Import berhasil': 'Import successful',
+  'Item baru': 'New items',
+  'Foto baru': 'New photos',
+  'Export berhasil': 'Export successful',
+  'Terexport ke': 'Exported to',
 };
 
 String tr(String id) =>
