@@ -4341,6 +4341,7 @@ void showAppSnack(
     SnackBar(
       content: Text(text),
       duration: const Duration(seconds: 4),
+      persist: false,
       action: action ??
           SnackBarAction(
             label: tr('Tutup'),
@@ -5441,6 +5442,7 @@ class _PdfPageState extends State<PdfPage> {
       SnackBar(
         content: Text('${tr('PDF disimpan')}: $savedName'),
         duration: const Duration(seconds: 4),
+        persist: false,
         action: canOpen
             ? SnackBarAction(
                 label: tr('Buka'),
@@ -7173,6 +7175,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       SnackBar(
         content: Text('${tr('PDF tersimpan')}: $savedName'),
         duration: const Duration(seconds: 4),
+        persist: false,
         action: canOpen
             ? SnackBarAction(
                 label: tr('Buka'),
