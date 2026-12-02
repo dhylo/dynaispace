@@ -2513,6 +2513,29 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
+// Badge status yang dipakai bersama oleh kartu Inspeksi dan Evidence SLA.
+Widget workStatusBadge(bool isFinalized) {
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: isFinalized
+          ? MacColors.statusSuccess.withValues(alpha: 0.12)
+          : MacColors.statusWarning.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(99),
+    ),
+    child: Text(
+      isFinalized ? 'SELESAI' : 'DRAFT',
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+        color: isFinalized
+            ? MacColors.statusSuccessLight
+            : MacColors.statusWarningLight,
+      ),
+    ),
+  );
+}
+
 class InspectionListPage extends StatefulWidget {
   const InspectionListPage({super.key});
   @override
@@ -2742,27 +2765,24 @@ class _InspectionListPageState extends State<InspectionListPage> {
                           subtitle: Align(
                             alignment: Alignment.centerLeft,
                             widthFactor: 1,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 320),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary
-                                      .withValues(alpha: 0.10),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Text(
-                                  '$locationName • ${dates.format(item.date)} • ${item.findings.length} temuan',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.colorScheme.primary,
-                                  ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary
+                                    .withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '$locationName • ${dates.format(item.date)} • ${item.findings.length} temuan',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.primary,
                                 ),
                               ),
                             ),
@@ -2771,28 +2791,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                             crossAxisAlignment: WrapCrossAlignment.center,
                             spacing: 2,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: item.isFinalized
-                                      ? MacColors.statusSuccess.withValues(alpha: 0.12)
-                                      : MacColors.statusWarning.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Text(
-                                  item.isFinalized ? 'SELESAI' : 'DRAFT',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: item.isFinalized
-                                        ? MacColors.statusSuccessLight
-                                        : MacColors.statusWarningLight,
-                                  ),
-                                ),
-                              ),
+                              workStatusBadge(item.isFinalized),
                               const SizedBox(width: 4),
                               IconButton(
                                 tooltip: tr('Ekspor'),
@@ -5371,7 +5370,6 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                       final ev = evidences[index];
                       final createdLabel =
                           DateFormat('dd MMM yyyy', 'id_ID').format(ev.updatedAt);
-                      final statusLabel = ev.isFinalized ? 'Selesai' : 'Draft';
                       final palette = _cardPalette(context);
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
@@ -5395,27 +5393,24 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                           subtitle: Align(
                             alignment: Alignment.centerLeft,
                             widthFactor: 1,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 320),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary
-                                      .withValues(alpha: 0.10),
-                                  borderRadius: BorderRadius.circular(99),
-                                ),
-                                child: Text(
-                                  '$createdLabel - $statusLabel',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.colorScheme.primary,
-                                  ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary
+                                    .withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                createdLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.primary,
                                 ),
                               ),
                             ),
@@ -5423,6 +5418,8 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              workStatusBadge(ev.isFinalized),
+                              const SizedBox(width: 4),
                               IconButton(
                                 tooltip: tr('Ekspor'),
                                 onPressed: () async {
