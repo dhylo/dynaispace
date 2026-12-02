@@ -140,15 +140,10 @@ class MacToolbar extends StatelessWidget implements PreferredSizeWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: actions,
-              ),
+const SizedBox(width: 12),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: actions,
             ),
           ],
         ),
