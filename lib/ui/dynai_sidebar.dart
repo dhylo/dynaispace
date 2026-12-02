@@ -185,12 +185,33 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
               ),
             ),
           ),
-        if (!_expanded) const SizedBox(width: 2),
+        if (!_expanded)
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              color: colors.primary.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            alignment: Alignment.center,
+            child: Image.asset(
+              'assets/images/dynaispace-logo-mark.png',
+              width: 16,
+              height: 16,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, _, _) => Icon(
+                Icons.auto_awesome,
+                size: 14,
+                color: colors.primary,
+              ),
+            ),
+          ),
         IconButton(
           tooltip: tr(_expanded ? 'Ciutkan sidebar' : 'Luas sidebar'),
           onPressed: () => setState(() => _expanded = !_expanded),
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+          constraints: const BoxConstraints(minWidth: 24, minHeight: 28),
           icon: Icon(
             _expanded ? Icons.chevron_left : Icons.chevron_right,
             size: 16,
