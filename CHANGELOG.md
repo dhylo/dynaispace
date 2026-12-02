@@ -23,7 +23,12 @@
 
 - Foto baris bawah SLA memakai sisa ruang halaman lebih penuh (contain, tanpa crop). Watermark tetap di tengah tapi dibesar & opasitas diturunkan agar terlihat di kiri/kanan kertas.
 - Thumbnail Inspeksi/SLA kini memakai `safeImageMemory` (validasi + `errorBuilder`) agar `Invalid image data` tidak mengganggu form.
-- Semua notifikasi SnackBar durasinya **4 detik** dan punya tombol Tutup/Buka.
+- Semua notifikasi SnackBar durasinya **4 detik** dan punya tombol Tutup/Buka (flutter 3.47.4 default `persist = action != null`, jadi `persist: false` ditambahkan eksplisit).
+
+- Evidence SLA: run `noActivity` berurutan → 1 halaman dengan header diskalakan agar muat; poin kosong tanpa centang → 1 halaman sendiri tanpa label.
+- Evidence SLA: tombol "+" ganti jadi "Tambah" (seperti Inspeksi); tambah tombol PDF di kartu sebelah tombol edit.
+- Sidebar: area scroll menu diperbaiki — ganti `Flexible(fit: FlexFit.loose)` dengan `Expanded` dan hapus `const Spacer()` agar footer langsung muncul setelah menu, tanpa celah kosong.
+- Close confirmation modal: klik tombol X/Alt+F4 menampilkan dialog konfirmasi sebelum aplikasi ditutup.
 
 - Watermark dibungkus `ClipRect` agar tidak lagi muncul di navbar (hanya di area canvas abu).
 - Grid SLA: tepat 2 foto kini **1 kolom × 2 baris** lebar penuh 523 pt, `contain`, center vertikal; foto 5–6 di baris akhir di-center di sisa ruang halaman.

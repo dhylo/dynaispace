@@ -1,4 +1,4 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,6 +21,7 @@ import 'package:image/image.dart' as img;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cross_file/cross_file.dart';
 import 'package:pasteboard/pasteboard.dart';
+import 'package:window_manager/legacy.dart';
 
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -186,6 +187,7 @@ int compareInspectionsForList(Inspection a, Inspection b) {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID');
+  await windowManager.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   final store = AppStore(prefs);
   await store.load();
@@ -222,24 +224,80 @@ class _MacScrollBehavior extends MaterialScrollBehavior {
   }
 }
 
-class App extends StatelessWidget {
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+class App extends StatefulWidget {
   final AppStore store;
   const App({super.key, required this.store});
 
   @override
+  State<App> createState() => _AppState();
+}
+
+class _AppState extends State<App> with WindowListener {
+  bool _isExiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    windowManager.addListener(this);
+    windowManager.setPreventClose(true);
+  }
+
+  @override
+  void dispose() {
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  @override
+  void onWindowClose() {
+    if (_isExiting) return;
+    _confirmExit();
+  }
+
+  Future<void> _confirmExit() async {
+    final ctx = appNavigatorKey.currentContext;
+    if (ctx == null) return;
+    final confirmed = await showDialog<bool>(
+      context: ctx,
+      barrierDismissible: false,
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(tr('Keluar dari DynaiSpace?')),
+        content: Text(tr('Semua perubahan yang belum disimpan akan hilang.')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text(tr('Batal')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text(tr('Keluar')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      _isExiting = true;
+      await windowManager.destroy();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: store,
+      animation: widget.store,
       builder: (context, _) => MacThemeScope(
-        mode: store.themeMode,
-        onChanged: store.setThemeMode,
-        reducedMotion: store.reducedMotion,
-        onReducedMotionChanged: store.setReducedMotion,
+        mode: widget.store.themeMode,
+        onChanged: widget.store.setThemeMode,
+        reducedMotion: widget.store.reducedMotion,
+        onReducedMotionChanged: widget.store.setReducedMotion,
         child: StoreScope(
-          store: store,
+          store: widget.store,
           child: LocaleScope(
-            locale: store.locale,
+            locale: widget.store.locale,
             child: MaterialApp(
+              navigatorKey: appNavigatorKey,
               debugShowCheckedModeBanner: false,
               title: 'DynaiSpace',
               locale: AppLocale.flutterLocale,
@@ -255,13 +313,13 @@ class App extends StatelessWidget {
               scrollBehavior: const _MacScrollBehavior(),
               theme: macLightTheme(),
               darkTheme: macDarkTheme(),
-              themeMode: store.themeMode,
+              themeMode: widget.store.themeMode,
               home: const HomePage(),
               builder: (context, child) => Stack(
                 children: [
                   child ?? const SizedBox.shrink(),
                   ValueListenableBuilder<int>(
-                    valueListenable: store.busy,
+                    valueListenable: widget.store.busy,
                     builder: (context, count, _) => count > 0
                         ? const Positioned.fill(child: _BusyOverlay())
                         : const SizedBox.shrink(),
@@ -1596,6 +1654,7 @@ class LocationPage extends StatelessWidget {
                     title: Text(location.name),
                     subtitle: Text('$count unit'),
                     trailing: IconButton(
+                      tooltip: tr('Edit'),
                       onPressed: () => editLocation(context, value: location),
                       icon: const Icon(Icons.edit_outlined),
                     ),
@@ -1810,6 +1869,7 @@ class UnitPage extends StatelessWidget {
                                     spacing: 2,
                                     children: [
                                       IconButton(
+                                        tooltip: tr('Edit'),
                                         onPressed: () =>
                                             editUnit(context, value: unit),
                                         icon: const Icon(
@@ -1818,6 +1878,7 @@ class UnitPage extends StatelessWidget {
                                         ),
                                       ),
                                       IconButton(
+                                        tooltip: tr('Hapus'),
                                         onPressed: () => deleteConfirm(
                                           context,
                                           'unit ini',
@@ -2331,7 +2392,7 @@ class StaffPage extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: hasSig ? Colors.green : palette.onVariant,
+                              color: hasSig ? MacColors.statusSuccess : palette.onVariant,
                             ),
                           ),
                         ),
@@ -2346,10 +2407,12 @@ class StaffPage extends StatelessWidget {
                           tooltip: tr('Tampilkan QR Verifikasi'),
                         ),
                         IconButton(
+                          tooltip: tr('Edit'),
                           onPressed: () => editStaff(context, value: person),
                           icon: const Icon(Icons.edit_outlined, size: 20),
                         ),
                         IconButton(
+                          tooltip: tr('Hapus'),
                           onPressed: () => deleteConfirm(
                             context,
                             'staff ini',
@@ -2430,7 +2493,7 @@ Future<void> showVerificationDialog(BuildContext context) async {
                   children: [
                     Icon(
                       isValid ? Icons.check_circle : Icons.error,
-                      color: isValid ? Colors.green : Colors.red,
+                      color: isValid ? MacColors.statusSuccess : MacColors.statusError,
                     ),
                     const SizedBox(width: 8),
                     Text(isValid ? 'TTD Valid' : 'TTD Tidak Valid'),
@@ -2454,7 +2517,7 @@ Future<void> showVerificationDialog(BuildContext context) async {
                     const SizedBox(height: 8),
                     Text(
                       'Hash TTD: ${data['SHA256'] ?? '-'}',
-                      style: const TextStyle(fontSize: 10, color: Colors.grey),
+                      style: const TextStyle(fontSize: 10, color: MacColors.secondaryDark),
                     ),
                   ],
                 ),
@@ -2639,7 +2702,7 @@ class _StaffDialogState extends State<_StaffDialog> {
                     width: 100,
                     height: 50,
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey.shade300),
+                      border: Border.all(color: MacColors.separatorDark),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: safeImageMemory(
@@ -2657,7 +2720,7 @@ class _StaffDialogState extends State<_StaffDialog> {
                     onPressed: () => setState(() => signature = null),
                     icon: const Icon(
                       Icons.delete_outline,
-                      color: Colors.red,
+                      color: MacColors.statusError,
                       size: 20,
                     ),
                   ),
@@ -3011,8 +3074,8 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: item.isFinalized
-                                      ? Colors.green.withValues(alpha: 0.12)
-                                      : Colors.orange.withValues(alpha: 0.14),
+                                      ? MacColors.statusSuccess.withValues(alpha: 0.12)
+                                      : MacColors.statusWarning.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
@@ -3021,8 +3084,8 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     color: item.isFinalized
-                                        ? Colors.green.shade700
-                                        : Colors.orange.shade800,
+                                        ? MacColors.statusSuccessLight
+                                        : MacColors.statusWarningLight,
                                   ),
                                 ),
                               ),
@@ -3384,8 +3447,8 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                                                   ?.signature !=
                                               null ||
                                           data.signature != null)
-                                      ? Colors.green
-                                      : Colors.orange,
+                                      ? MacColors.statusSuccess
+                                      : MacColors.statusWarning,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -3408,8 +3471,8 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                                                       ?.signature !=
                                                   null ||
                                               data.signature != null)
-                                          ? Colors.green
-                                          : Colors.orange,
+                                          ? MacColors.statusSuccess
+                                          : MacColors.statusWarning,
                                     ),
                                   ),
                                 ),
@@ -3674,8 +3737,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
   Widget _buildInspectionPhotoTile(int index, {bool highlighted = false}) {
     final colors = Theme.of(context).colorScheme;
     final buttonStyle = IconButton.styleFrom(
-      backgroundColor: Colors.white,
-      minimumSize: const Size(24, 24),
+      backgroundColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
+    minimumSize: const Size(32, 32),
       padding: EdgeInsets.zero,
     );
     return Container(
@@ -4087,15 +4150,16 @@ class _DocumentationPageState extends State<DocumentationPage> {
                         const SizedBox(height: 32),
                         const Divider(),
                         const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 12,
+                          runSpacing: 8,
                           children: [
                             OutlinedButton.icon(
                               onPressed: _handleBack,
                               icon: const Icon(Icons.arrow_back, size: 16),
                               label: Text(tr('Kembali')),
                             ),
-                            const SizedBox(width: 12),
                             OutlinedButton.icon(
                               onPressed: () async {
                                 await _updateCompositeForSave();
@@ -4107,7 +4171,6 @@ class _DocumentationPageState extends State<DocumentationPage> {
                               ),
                               label: Text(tr('Preview PDF')),
                             ),
-                            const SizedBox(width: 12),
                             OutlinedButton.icon(
                               onPressed: _saving ? null : () => _saveDoc(false),
                               icon: _saving
@@ -4119,9 +4182,8 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                       ),
                                     )
                                   : const Icon(Icons.save_outlined, size: 16),
-                              label: Text(_saving ? 'Menyimpan...' : 'Simpan Draft'),
+                              label: Text(tr(_saving ? 'Menyimpan...' : 'Simpan Draft')),
                             ),
-                            const SizedBox(width: 12),
                             FilledButton.icon(
                               onPressed: _saving ? null : () => _saveDoc(true),
                               icon: _saving
@@ -4134,7 +4196,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                     )
                                   : const Icon(Icons.save_outlined, size: 16),
                               label: Text(
-                                _saving ? 'Menyimpan...' : 'Simpan Laporan',
+                                tr(_saving ? 'Menyimpan...' : 'Simpan Laporan'),
                               ),
                             ),
                           ],
@@ -5509,7 +5571,7 @@ class _PdfPageState extends State<PdfPage> {
                     child: Icon(
                       Icons.info_outline,
                       size: 16,
-                      color: Colors.orange,
+                      color: MacColors.statusWarning,
                     ),
                   ),
                 ),
@@ -5573,9 +5635,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
       title: tr('Evidence SLA'),
       subtitle: tr('Daftar Laporan'),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.add),
-          tooltip: tr('Tambah Evidence'),
+        FilledButton.icon(
           onPressed: () {
             final newEv = SlaEvidence(
               id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -5588,7 +5648,10 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
               ),
             ).then((_) => setState(() {}));
           },
+          icon: const Icon(Icons.add, size: 16),
+          label: Text(tr('Tambah')),
         ),
+        const SizedBox(width: 8),
       ],
       body: Column(
         children: [
@@ -5715,7 +5778,22 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.edit),
+                                tooltip: tr('Lihat PDF'),
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => SlaPdfPage(data: ev),
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.picture_as_pdf_outlined,
+                                  color: MacColors.danger,
+                                  size: 20,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: tr('Edit'),
+                                icon: const Icon(Icons.edit_outlined, size: 20),
                                 onPressed: () {
                                   Navigator.push(
                                     context,
@@ -5727,7 +5805,12 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                                 },
                               ),
                               IconButton(
-                                icon: const Icon(Icons.delete, color: Colors.red),
+                                tooltip: tr('Hapus'),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: MacColors.danger,
+                                  size: 20,
+                                ),
                                 onPressed: () async {
                                   final confirm = await showDialog<bool>(
                                     context: context,
@@ -6048,7 +6131,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                             width: 100,
                                             height: 100,
                                             decoration: BoxDecoration(
-                                              color: Colors.grey[800],
+                                              color: MacColors.secondaryDark,
                                               borderRadius: BorderRadius.circular(8),
                                             ),
                                             child: const Icon(Icons.photo),
@@ -6063,32 +6146,32 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                           children: [
                                             IconButton(
                                               style: IconButton.styleFrom(
-                                                backgroundColor: Colors.white,
-                                                minimumSize: const Size(24, 24),
-                                                padding: EdgeInsets.zero,
-                                              ),
-                                              onPressed: () =>
-                                                  _rotateSlaPhoto(index, i, -90),
-                                              icon: const Icon(
-                                                Icons.rotate_left,
-                                                size: 14,
-                                              ),
-                                              tooltip: tr('Putar kiri'),
-                                            ),
-                                            const SizedBox(width: 2),
-                                            IconButton(
-                                              style: IconButton.styleFrom(
-                                                backgroundColor: Colors.white,
-                                                minimumSize: const Size(24, 24),
-                                                padding: EdgeInsets.zero,
-                                              ),
-                                              onPressed: () =>
-                                                  _rotateSlaPhoto(index, i, 90),
-                                              icon: const Icon(
-                                                Icons.rotate_right,
-                                                size: 14,
-                                              ),
-                                              tooltip: tr('Putar kanan'),
+                                                backgroundColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
+                                               minimumSize: const Size(32, 32),
+                                                 padding: EdgeInsets.zero,
+                                               ),
+                                               onPressed: () =>
+                                                   _rotateSlaPhoto(index, i, -90),
+                                               icon: const Icon(
+                                                 Icons.rotate_left,
+                                                 size: 16,
+                                               ),
+                                               tooltip: tr('Putar kiri'),
+                                             ),
+                                             const SizedBox(width: 2),
+                                             IconButton(
+                                               style: IconButton.styleFrom(
+                                                 backgroundColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
+                                               minimumSize: const Size(32, 32),
+                                                 padding: EdgeInsets.zero,
+                                               ),
+                                               onPressed: () =>
+                                                   _rotateSlaPhoto(index, i, 90),
+                                               icon: const Icon(
+                                                 Icons.rotate_right,
+                                                 size: 16,
+                                               ),
+                                               tooltip: tr('Putar kanan'),
                                             ),
                                           ],
                                         ),
@@ -6097,7 +6180,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                         right: 0,
                                         top: 0,
                                         child: IconButton(
-                                          icon: const Icon(Icons.remove_circle, color: Colors.red),
+                                          icon: const Icon(Icons.remove_circle, color: MacColors.statusError),
                                           onPressed: () async {
                                             final confirm = await showDialog<bool>(
                                               context: context,
@@ -6177,7 +6260,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                 else
                   Padding(
                     padding: EdgeInsets.all(12),
-                    child: Text(tr('TIDAK ADA KEGIATAN'), style: TextStyle(color: Colors.red)),
+                    child: Text(tr('TIDAK ADA KEGIATAN'), style: TextStyle(color: MacColors.statusError)),
                   ),
               ],
             ),
@@ -6278,6 +6361,10 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                             child: Image.file(
                               File(p.join(dir.path, 'images', '$hash.png')),
                               fit: BoxFit.cover,
+                              errorBuilder: (ctx, err, st) => Container(
+                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                child: const Icon(Icons.broken_image_outlined),
+                              ),
                             ),
                           ),
                           Positioned(
@@ -6835,6 +6922,7 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                               width: 2200,
                               height: 2200,
                               fit: BoxFit.contain,
+                              errorBuilder: (ctx, err, st) => const SizedBox.shrink(),
                             ),
                             Text(tr('DynaiSpace'),
                               style: const TextStyle(
@@ -7028,56 +7116,72 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       photosByPoint.add(bytes);
     }
 
-    // Susun halaman: point berfoto selalu halaman baru (foto > 6 lanjut di
-    // halaman berikut dengan header diulang). Point tanpa foto — termasuk
-    // noActivity — yang berurutan digabung dalam satu halaman untuk menghemat
-    // kertas; maksimal 4 point per halaman agar tidak overflow.
+    // Susun halaman:
+    // - Point berfoto → halaman sendiri (6 foto/halaman, header diulang).
+    // - Point noActivity berurutan (bertetangga) → tumpuk 1 halaman, header
+    //   diskalakan agar muat, satu label TIDAK ADA KEGIATAN.
+    // - Point kosong tanpa centang → 1 halaman sendiri, header normal, tanpa
+    //   label. Tidak pernah digabung dengan point lain.
     final pages = <List<_SlaPdfBlock>>[];
-    var headerOnly = <_SlaPdfBlock>[];
+    var noActivityRun = <_SlaPdfBlock>[];
 
-    void flushHeaderOnly() {
-      if (headerOnly.isNotEmpty) {
-        pages.add(List<_SlaPdfBlock>.from(headerOnly));
-        headerOnly = <_SlaPdfBlock>[];
+    void flushNoActivityRun() {
+      if (noActivityRun.isNotEmpty) {
+        pages.add(List<_SlaPdfBlock>.from(noActivityRun));
+        noActivityRun = <_SlaPdfBlock>[];
       }
     }
 
     for (var i = 0; i < points.length; i++) {
       final photos = photosByPoint[i];
       if (photos.isNotEmpty) {
-        flushHeaderOnly();
+        flushNoActivityRun();
         for (var start = 0; start < photos.length; start += 6) {
           final end = start + 6 > photos.length ? photos.length : start + 6;
           pages.add([_SlaPdfBlock(i, photos: photos.sublist(start, end))]);
         }
+      } else if (points[i].noActivity) {
+        // noActivity bertetangga → kumpulkan dalam satu run
+        noActivityRun.add(_SlaPdfBlock(i, noActivity: true));
       } else {
-        headerOnly.add(
-          _SlaPdfBlock(i, noActivity: points[i].noActivity),
-        );
-        if (headerOnly.length >= 4) flushHeaderOnly();
+        // Kosong tanpa centang → halaman sendiri, putus run noActivity
+        flushNoActivityRun();
+        pages.add([_SlaPdfBlock(i)]);
       }
     }
-    flushHeaderOnly();
+    flushNoActivityRun();
 
     final title = 'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}';
     final lokasi = 'LOKASI ${widget.data.lokasi.toUpperCase()}';
 
-    pw.Widget headerLine(String text) => pw.SizedBox(
-          height: 31.7,
+    pw.Widget headerLine(String text, {double height = 31.7, double fontSize = 18}) => pw.SizedBox(
+          height: height,
           child: pw.Center(
-            child: pw.Text(text, style: pw.TextStyle(font: bold, fontSize: 18)),
+            child: pw.Text(text, style: pw.TextStyle(font: bold, fontSize: fontSize)),
           ),
         );
 
     for (var pageIndex = 0; pageIndex < pages.length; pageIndex++) {
       final blocks = pages[pageIndex];
+      // Halaman noActivity run: semua blok punya noActivity == true dan > 1 blok
+      // atau 1 blok yang memang noActivity.
+      final isNoActivityPage = blocks.every((b) => b.noActivity);
+      final blockCount = blocks.length;
+
+      // Skala header untuk halaman noActivity agar muat 1 halaman.
+      // A4 tinggi 842 pt, margin 36×2 = 72, sisa 770. Label butuh ~40 pt.
+      // Tiap blok butuh 2 baris (POINT + LOKASI) + opsional judul di blok pertama.
+      final totalLines = blockCount * 2 + (pageIndex == 0 ? 1 : 0);
+      final availHeight = 770.0 - (isNoActivityPage ? 40 : 0);
+      final lineH = totalLines > 0 ? (availHeight / totalLines).clamp(14.0, 31.7) : 31.7;
+      final fSize = (lineH / 31.7 * 18).clamp(8.0, 18.0);
+
       pdf.addPage(
         pw.Page(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.all(0),
           build: (pw.Context context) {
             final children = <pw.Widget>[];
-            var hasNoActivity = false;
             for (var blockIndex = 0; blockIndex < blocks.length; blockIndex++) {
               final block = blocks[blockIndex];
               final showTitle = pageIndex == 0 && blockIndex == 0;
@@ -7085,19 +7189,18 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
                 pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                   children: [
-                    if (showTitle) headerLine(title),
-                    headerLine('POINT ${block.index + 1} : ${points[block.index].judul}'),
-                    headerLine(lokasi),
+                    if (showTitle) headerLine(title, height: lineH, fontSize: fSize),
+                    headerLine('POINT ${block.index + 1} : ${points[block.index].judul}', height: lineH, fontSize: fSize),
+                    headerLine(lokasi, height: lineH, fontSize: fSize),
                   ],
                 ),
               );
-              if (block.noActivity) hasNoActivity = true;
               if (block.photos.isNotEmpty) {
                 children.add(pw.SizedBox(height: 10));
                 children.add(buildSlaPhotoGridWidget(block.photos));
               }
             }
-            if (hasNoActivity) {
+            if (isNoActivityPage) {
               children.add(
                 pw.Expanded(
                   child: pw.Center(

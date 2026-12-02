@@ -39,6 +39,14 @@ abstract final class MacColors {
   static const secondaryDark = Color(0xFFA9B8D4);
   static const danger = Color(0xFFDC2626);
   static const dangerDark = Color(0xFFF87171);
+  // Status colors
+  static const statusSuccess = Color(0xFF22C55E);
+  static const statusWarning = Color(0xFFF97316);
+  static const statusError = Color(0xFFEF4444);
+  static const statusNeutral = Color(0xFF6B7280);
+  static const statusSuccessLight = Color(0xFF15803D);
+  static const statusWarningLight = Color(0xFFD97706);
+  static const statusErrorLight = Color(0xFFB91C1C);
 }
 
 abstract final class MacMetrics {

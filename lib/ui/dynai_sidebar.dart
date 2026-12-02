@@ -69,8 +69,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
             const SizedBox(height: 8),
             _newButton(context),
             const SizedBox(height: 8),
-            Flexible(
-              fit: FlexFit.loose,
+            Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
                 child: Column(
@@ -102,7 +101,6 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                 ),
               ),
             ),
-            const Spacer(),
             const SizedBox(height: 4),
             Divider(
               height: 1,
@@ -165,33 +163,11 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
           )
         else
           Container(
-            width: 36,
-            height: 36,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
               color: colors.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: Image.asset(
-              'assets/images/dynaispace-logo-mark.png',
-              width: 22,
-              height: 22,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.auto_awesome,
-                size: 18,
-                color: colors.primary,
-              ),
-            ),
-          ),
-        if (!_expanded)
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(8),
             ),
             alignment: Alignment.center,
             child: Image.asset(
@@ -207,11 +183,13 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
               ),
             ),
           ),
+        if (!_expanded)
+          const SizedBox.shrink(),
         IconButton(
           tooltip: tr(_expanded ? 'Ciutkan sidebar' : 'Luas sidebar'),
           onPressed: () => setState(() => _expanded = !_expanded),
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 24, minHeight: 28),
+          constraints: const BoxConstraints(minWidth: 20, minHeight: 24),
           icon: Icon(
             _expanded ? Icons.chevron_left : Icons.chevron_right,
             size: 16,
@@ -345,23 +323,41 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
 
   Widget _themeSwitch(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    if (!_expanded) {
+      // Collapsed: single IconButton that cycles light → dark → system
+      const modes = [ThemeMode.light, ThemeMode.dark, ThemeMode.system];
+      const icons = [Icons.light_mode, Icons.dark_mode, Icons.brightness_auto];
+      const tooltips = ['Tema terang', 'Tema gelap', 'Tema sistem'];
+      final currentIndex = modes.indexOf(widget.themeMode);
+      final nextIndex = (currentIndex + 1) % modes.length;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+        child: IconButton(
+          tooltip: tr(tooltips[nextIndex]),
+          onPressed: () => widget.onThemeChanged(modes[nextIndex]),
+          icon: Icon(icons[currentIndex], size: 18, color: colors.onSurfaceVariant),
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+          padding: EdgeInsets.zero,
+        ),
+      );
+    }
+    // Expanded: show 3 segments with labels
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_expanded)
-            Padding(
-              padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
-              child: Text(
-                tr('Tampilan'),
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5,
-                ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: Text(
+              tr('Tampilan'),
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
               ),
             ),
+          ),
           Container(
             height: 28,
             decoration: BoxDecoration(
@@ -371,11 +367,11 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
             ),
             child: Row(
               children: [
-                _themeSegment(context, Icons.light_mode, ThemeMode.light),
+                _themeSegment(context, Icons.light_mode, ThemeMode.light, 'Tema terang'),
                 _divider(context),
-                _themeSegment(context, Icons.dark_mode, ThemeMode.dark),
+                _themeSegment(context, Icons.dark_mode, ThemeMode.dark, 'Tema gelap'),
                 _divider(context),
-                _themeSegment(context, Icons.brightness_auto, ThemeMode.system),
+                _themeSegment(context, Icons.brightness_auto, ThemeMode.system, 'Tema sistem'),
               ],
             ),
           ),
@@ -390,24 +386,27 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
         color: Theme.of(context).colorScheme.outlineVariant,
       );
 
-  Widget _themeSegment(BuildContext context, IconData icon, ThemeMode value) {
+  Widget _themeSegment(BuildContext context, IconData icon, ThemeMode value, String tooltip) {
     final colors = Theme.of(context).colorScheme;
     final active = widget.themeMode == value;
     return Expanded(
-      child: InkWell(
-        onTap: () => widget.onThemeChanged(value),
-        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-        child: Container(
-          height: 26,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active ? colors.primary.withValues(alpha: 0.14) : null,
-            borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-          ),
-          child: Icon(
-            icon,
-            size: 15,
-            color: active ? colors.primary : colors.onSurfaceVariant,
+      child: Tooltip(
+        message: tr(tooltip),
+        child: InkWell(
+          onTap: () => widget.onThemeChanged(value),
+          borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+          child: Container(
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? colors.primary.withValues(alpha: 0.14) : null,
+              borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+            ),
+            child: Icon(
+              icon,
+              size: 15,
+              color: active ? colors.primary : colors.onSurfaceVariant,
+            ),
           ),
         ),
       ),

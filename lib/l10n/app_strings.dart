@@ -151,6 +151,9 @@ const Map<String, String> _en = {
   'Versi': 'Version',
   'Apakah Anda yakin ingin membuang semua perubahan?': 'Are you sure you want to discard all changes?',
   'Apakah Anda yakin ingin meninggalkan pekerjaan ini?': 'Are you sure you want to leave this work?',
+  'Keluar': 'Exit',
+  'Keluar dari DynaiSpace?': 'Exit DynaiSpace?',
+  'Semua perubahan yang belum disimpan akan hilang.': 'All unsaved changes will be lost.',
   'Belum ada unit di lokasi ini': 'No units in this location',
   'Buang Perubahan': 'Discard Changes',
   'Dokumen ini ditandatangani secara digital oleh aplikasi resmi.': 'This document is digitally signed by the official app.',
@@ -235,6 +238,10 @@ const Map<String, String> _en = {
   'Nama': 'Name',
   'PDF disimpan': 'PDF saved',
   'PDF tersimpan': 'PDF saved',
+  'DynaiSpace': 'DynaiSpace',
+  'Master Lokasi': 'Location Master',
+  'PIC': 'PIC',
+  'PIC penanggung jawab temuan inspeksi': 'PIC responsible for inspection findings',
 };
 
 String tr(String id) =>
