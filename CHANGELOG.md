@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.6.0-alpha
+
+- **Ekspor/Impor Pekerjaan**: kartu Inspeksi & Evidence SLA kini punya tombol Ekspor (JSON portabel, gambar disematkan base64). Tombol Impor di header membuat salinan dengan ID baru dan menyimpan ulang gambar dengan hash baru — data lama tidak ditimpa.
+- **Status kartu SLA**: badge `DRAFT`/`SELESAI` dipindah ke trailing dan memakai warna yang sama dengan Inspeksi (oranye/hijau). Subtitle kartu tidak lagi dipotong pada jendela desktop yang luas; ellipsis tetap ada untuk jendela sempit.
+- **Modal pembaruan**: sekarang membaca versi terakhir user (SharedPreferences dibandingkan dengan versi aplikasi), lalu menampilkan semua log rilis sejak versi tersebut. Modal "Apa yang baru" muncul sekali setelah update.
+- Model data dipindahkan ke `lib/models/` dan penyimpanan gambar ke `lib/storage/` tanpa mengubah format data — data versi lama tetap terbaca.
+- Versi aplikasi `0.6.0-alpha+1` (MSIX `0.6.0.0`); rilis GitHub `v0.6.0-alpha` dengan aset `dynaispace-0.6.0.msix`, `dynaispace-0.6.0.apk`, dan `dynaispace.cer`.
+
 ## v0.5.3-alpha
 
 - Rebrand lanjutan: package/binary/folder/branch jadi `dynaispace`, identitas Android/iOS `com.dhyminho.dynaispace`, logo dan ikon transparan.
