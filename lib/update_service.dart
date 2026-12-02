@@ -86,7 +86,9 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
               if (!launched && ctx.mounted) {
                 ScaffoldMessenger.of(ctx).showSnackBar(
                   SnackBar(
-                      content: Text(tr('Gagal membuka halaman unduh'))),
+                    content: Text(tr('Gagal membuka halaman unduh')),
+                    duration: const Duration(seconds: 4),
+                  ),
                 );
               }
               if (ctx.mounted) Navigator.pop(ctx);

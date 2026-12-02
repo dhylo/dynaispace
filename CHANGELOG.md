@@ -23,7 +23,7 @@
 
 - Foto baris bawah SLA memakai sisa ruang halaman lebih penuh (contain, tanpa crop). Watermark tetap di tengah tapi dibesar & opasitas diturunkan agar terlihat di kiri/kanan kertas.
 - Thumbnail Inspeksi/SLA kini memakai `safeImageMemory` (validasi + `errorBuilder`) agar `Invalid image data` tidak mengganggu form.
-- Semua notifikasi SnackBar durasinya **10 detik** dan punya tombol Tutup/Buka.
+- Semua notifikasi SnackBar durasinya **4 detik** dan punya tombol Tutup/Buka.
 
 - Watermark dibungkus `ClipRect` agar tidak lagi muncul di navbar (hanya di area canvas abu).
 - Grid SLA: tepat 2 foto kini **1 kolom × 2 baris** lebar penuh 523 pt, `contain`, center vertikal; foto 5–6 di baris akhir di-center di sisa ruang halaman.
@@ -81,11 +81,11 @@
 - Performa: overlay loading kini memakai `ValueNotifier<int> busy` + `ValueListenableBuilder`, tidak lagi memicu `notifyListeners()`/rebuild seluruh `MaterialApp` saat save/upload.
 - Performa: `ImageStorage.loadImage()` menyimpan cache byte (maks 32 entri); `buildPdf()` dan render PDF SLA tidak lagi memeriksa eksistensi file dua kali per foto.
 - Performa: font `PdfGoogleFonts.interRegular()/interBold()` SLA di-cache statis agar tidak fetch ulang. Kualitas foto di PDF tetap original (tanpa kompresi).
-- UI: notifikasi **Simpan PDF** (Inspeksi & SLA) auto-close dalam 3 detik.
+- UI: notifikasi **Simpan PDF** (Inspeksi & SLA) auto-close dalam 4 detik.
 - UI: daftar Inspeksi — subtitle diganti pill kompak `lokasi • tanggal • n temuan` (rounded 99, teks 10 pt tebal, warna primary, ellipsis). Badge dua baris yang sebelumnya ditambahkan dihapus.
 - UI: feedback loading — overlay global "Memproses..." untuk proses async (via `AppStore.runBusy`, juga dipakai `saveAll()`), spinner inline pada tombol Simpan PDF, Simpan Draft/Laporan, dan Simpan form SLA. Tombol **Buka** memakai overlay singkat saat meluncurkan aplikasi default (helper `openFileWithOs` dipakai bareng Inspeksi & SLA).
 - Evidence SLA: daftar laporan kini kartu dengan pill kompak `lokasi • bulan • n point`, dilengkapi pencarian lokasi/bulan dan filter periode.
-- Evidence SLA: **Simpan PDF** sekarang memakai dialog pilih folder (`saveFile(bytes:)`) seperti Inspeksi; ekstensi `.pdf` dipaksa, notifikasi 3 detik, dan tombol **Buka** tersedia. Auto-increment folder internal dihapus.
+- Evidence SLA: **Simpan PDF** sekarang memakai dialog pilih folder (`saveFile(bytes:)`) seperti Inspeksi; ekstensi `.pdf` dipaksa, notifikasi 4 detik, dan tombol **Buka** tersedia. Auto-increment folder internal dihapus.
 - Evidence SLA: tombol tambah langsung membuat laporan dengan lokasi kosong; kolom **Lokasi** di form wajib diisi sebelum simpan maupun generate PDF.
 - Form SLA: field lokasi per point dihapus (sudah ada lokasi umum); field `lokasi` juga dihapus dari model `SlaPoint` & JSON; PDF memakai `widget.data.lokasi` pada baris `LOKASI:`.
 - Form SLA: upload foto (picker, paste, drag & drop) menampilkan overlay loading; kuota foto ditampilkan (`n/12 · sisa m`) dan hapus foto minta konfirmasi.

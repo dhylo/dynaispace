@@ -358,7 +358,10 @@ void _navigateMacMenu(BuildContext context, String value) {
     );
   } else {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$value akan segera hadir.')),
+      SnackBar(
+        content: Text('$value akan segera hadir.'),
+        duration: const Duration(seconds: 4),
+      ),
     );
   }
 }
@@ -1164,6 +1167,7 @@ class _HomeWorkspace extends StatelessWidget {
                                 .showSnackBar(
                               SnackBar(
                                 content: Text(tr('Dynai AI akan segera hadir.')),
+                                duration: const Duration(seconds: 4),
                               ),
                             ),
                             icon: const Icon(Icons.auto_awesome_outlined,
@@ -4336,7 +4340,7 @@ void showAppSnack(
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
       content: Text(text),
-      duration: const Duration(seconds: 10),
+      duration: const Duration(seconds: 4),
       action: action ??
           SnackBarAction(
             label: tr('Tutup'),
@@ -5436,7 +5440,7 @@ class _PdfPageState extends State<PdfPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${tr('PDF disimpan')}: $savedName'),
-        duration: const Duration(seconds: 10),
+        duration: const Duration(seconds: 4),
         action: canOpen
             ? SnackBarAction(
                 label: tr('Buka'),
@@ -7168,7 +7172,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${tr('PDF tersimpan')}: $savedName'),
-        duration: const Duration(seconds: 10),
+        duration: const Duration(seconds: 4),
         action: canOpen
             ? SnackBarAction(
                 label: tr('Buka'),

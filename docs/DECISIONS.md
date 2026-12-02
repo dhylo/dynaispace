@@ -26,7 +26,7 @@
 - Baris terakhir grid SLA tidak lagi dibatasi 194 pt; memakai sisa area halaman (clamp 80–600) sehingga foto portrait lebih besar, tetap contain & center di sel.
 - Watermark: ukuran 2200 px, opasitas 0,16, tetap FittedBox cover + ClipRect — bagian kiri/kanan terlihat di margin abu, tidak mencolok.
 - `safeImageMemory()` dipakai di semua `Image.memory` thumbnail (Inspeksi & SLA) dengan validasi + `errorBuilder` → placeholder `broken_image`; data tidak dihapus.
-- Notifikasi: helper `showAppSnack()` memberi durasi 10 detik + aksi Tutup (atau Buka bila ada) untuk semua SnackBar.
+- Notifikasi: helper `showAppSnack()` memberi durasi 4 detik + aksi Tutup (atau Buka bila ada) untuk semua SnackBar.
 
 - Watermark dibungkus `ClipRect` setelah `FittedBox(cover)` — `cover` membuat child lebih tinggi dari canvas dan tanpa clip bagiannya tampil di navbar. Sekarang terpotong tepat di area abu.
 - Grid SLA: tepat 2 foto = 1 kolom × 2 baris, tiap foto lebar 523 pt dengan tinggi proporsional diskalakan agar muat; `contain` + center. Baris terakhir pada 4/6 foto diberi spacer atas/bawah agar center di sisa ruang.

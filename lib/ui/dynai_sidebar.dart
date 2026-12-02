@@ -280,7 +280,10 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
           onTap: () {
             if (comingSoon) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(tr('$title akan segera hadir.'))),
+                SnackBar(
+                  content: Text(tr('$title akan segera hadir.')),
+                  duration: const Duration(seconds: 4),
+                ),
               );
               return;
             }
