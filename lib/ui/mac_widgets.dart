@@ -160,6 +160,7 @@ class MacScaffold extends StatelessWidget {
   final Widget body;
   final Widget? floatingActionButton;
   final ValueChanged<String>? onSelected;
+  final bool showSidebar;
 
   const MacScaffold({
     super.key,
@@ -170,6 +171,7 @@ class MacScaffold extends StatelessWidget {
     this.actions = const [],
     this.floatingActionButton,
     this.onSelected,
+    this.showSidebar = true,
   });
 
   @override
@@ -182,6 +184,7 @@ class MacScaffold extends StatelessWidget {
         subtitle: subtitle,
         actions: actions,
         onSelected: onSelected,
+        showSidebar: showSidebar,
         child: body,
       ),
     );
@@ -195,6 +198,7 @@ class MacShell extends StatelessWidget {
   final String? subtitle;
   final List<Widget> actions;
   final ValueChanged<String>? onSelected;
+  final bool showSidebar;
 
   const MacShell({
     super.key,
@@ -204,6 +208,7 @@ class MacShell extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.onSelected,
+    this.showSidebar = true,
   });
 
   @override
@@ -227,27 +232,28 @@ class MacShell extends StatelessWidget {
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DynaiSidebar(
-              selected: selected,
-              initiallyCollapsed: compact,
-              themeMode: themeScope.mode,
-              onThemeChanged: themeScope.onChanged,
-              reducedMotion: themeScope.reducedMotion,
-              onReducedMotionChanged: themeScope.onReducedMotionChanged,
-              onSelected: (value) {
-                if (value == selected && value != 'New Inspection' &&
-                    value != 'New SLA') {
-                  return;
-                }
-                if (onSelected != null) {
-                  onSelected!(value);
-                  return;
-                }
-                if (value == 'Beranda') {
-                  Navigator.of(context).popUntil((route) => route.isFirst);
-                }
-              },
-            ),
+            if (showSidebar)
+              DynaiSidebar(
+                selected: selected,
+                initiallyCollapsed: compact,
+                themeMode: themeScope.mode,
+                onThemeChanged: themeScope.onChanged,
+                reducedMotion: themeScope.reducedMotion,
+                onReducedMotionChanged: themeScope.onReducedMotionChanged,
+                onSelected: (value) {
+                  if (value == selected && value != 'New Inspection' &&
+                      value != 'New SLA') {
+                    return;
+                  }
+                  if (onSelected != null) {
+                    onSelected!(value);
+                    return;
+                  }
+                  if (value == 'Beranda') {
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  }
+                },
+              ),
             Expanded(
               child: Column(
                 children: [

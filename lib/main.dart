@@ -2981,6 +2981,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
       child: MacScaffold(
         selected: 'Inspeksi Bulanan',
         onSelected: _handleNavigation,
+        showSidebar: false,
         title: tr('Inspeksi Bulanan'),
         subtitle: tr('Halaman 1 · Data & Temuan'),
         body: SingleChildScrollView(
@@ -3668,6 +3669,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
           child: MacScaffold(
             selected: 'Inspeksi Bulanan',
             onSelected: _handleNavigation,
+            showSidebar: false,
             title: tr('Dokumentasi'),
             subtitle: tr('Halaman 2 · Evidence'),
             body: DropTarget(
@@ -5153,6 +5155,7 @@ class _PdfPageState extends State<PdfPage> {
       body: MacShell(
         selected: 'Inspeksi Bulanan',
         onSelected: (value) => _navigateMacMenu(context, value),
+        showSidebar: false,
         title: tr('Preview PDF'),
         actions: [
           IconButton(
@@ -6967,6 +6970,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     return MacScaffold(
       selected: 'Evidence SLA Bulanan',
       onSelected: (value) => _navigateMacMenu(context, value),
+      showSidebar: false,
       title: tr('Preview PDF Evidence SLA'),
       actions: [
         IconButton(
