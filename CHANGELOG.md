@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.6.3-alpha
+
+- Logika edit SLA disamakan dengan Inspeksi: form mengedit clone, `updatedAt` diperbarui saat simpan Draft/Selesai lewat `saveSlaEvidence`.
+- Waktu simpan ditampilkan dengan label WITA di kartu Inspeksi, SLA, dan Recent work Beranda; tanggal SLA memakai nama bulan lengkap.
+- Form Inspeksi (tambah/edit), halaman Dokumentasi, dan preview PDF (Inspeksi & SLA) kini fullscreen tanpa sidebar.
+- Sidebar: grup `TAPAS HUB` untuk Inspeksi & SLA, grup `EDITING` dengan menu coming soon `CapCut PRO`.
+- Ikon aplikasi Windows (MSIX) memakai `dynaispace-logo-mark.png`; logo QR/barcode & watermark tetap Tamesti.
+- Versi aplikasi `0.6.3-alpha+1` (MSIX `0.6.3.0`).
+
 ## v0.6.1-alpha
 
 - Logo di tengah QR/barcode PDF dan watermark preview dikembalikan ke `logo_tamesti.png`; teks watermark dihapus. Logo Beranda tetap DynaiSpace.
