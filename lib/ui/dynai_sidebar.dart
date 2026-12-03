@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_strings.dart';
 import '../update_service.dart';
 import '../version.dart';
 import 'mac_tokens.dart';
+
+const _sidebarCollapsedKey = 'sidebar.collapsed';
+
+bool resolveSidebarExpanded(bool? savedCollapsed, bool compact) =>
+    savedCollapsed == null ? !compact : !savedCollapsed;
 
 /// DynaiSpace workspace sidebar.
 ///
@@ -42,6 +48,22 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
   void initState() {
     super.initState();
     _expanded = !widget.initiallyCollapsed;
+    _loadCollapsedPreference();
+  }
+
+  Future<void> _loadCollapsedPreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getBool(_sidebarCollapsedKey);
+    if (saved == null || !mounted) return;
+    final next = resolveSidebarExpanded(saved, widget.initiallyCollapsed);
+    if (next != _expanded) setState(() => _expanded = next);
+  }
+
+  Future<void> _toggleSidebar() async {
+    final next = !_expanded;
+    setState(() => _expanded = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_sidebarCollapsedKey, !next);
   }
 
   bool get _animate =>
@@ -190,12 +212,12 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
           const SizedBox.shrink(),
         IconButton(
           tooltip: tr(_expanded ? 'Ciutkan sidebar' : 'Luas sidebar'),
-          onPressed: () => setState(() => _expanded = !_expanded),
+          onPressed: _toggleSidebar,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 20, minHeight: 24),
+          constraints: const BoxConstraints(minWidth: 24, minHeight: 28),
           icon: Icon(
-            _expanded ? Icons.chevron_left : Icons.chevron_right,
-            size: 16,
+            _expanded ? Icons.menu : Icons.menu_open,
+            size: 18,
           ),
         ),
       ],

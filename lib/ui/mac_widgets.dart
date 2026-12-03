@@ -115,8 +115,13 @@ class MacToolbar extends StatelessWidget implements PreferredSizeWidget {
             else if (Navigator.canPop(context))
               IconButton(
                 onPressed: () => Navigator.maybePop(context),
-                icon: const Icon(Icons.chevron_left, size: 20),
+                icon: const Icon(Icons.arrow_back_rounded, size: 18),
                 tooltip: tr('Kembali'),
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.surfaceContainerHighest,
+                  foregroundColor: colors.onSurface,
+                  shape: const CircleBorder(),
+                ),
               ),
             if (leading != null || Navigator.canPop(context))
               const SizedBox(width: 8),
