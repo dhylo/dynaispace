@@ -51,7 +51,7 @@ abstract final class MacColors {
 
 abstract final class MacMetrics {
   static const sidebarWidth = 256.0;
-  static const sidebarCollapsedWidth = 64.0;
+  static const sidebarCollapsedWidth = 72.0;
   static const toolbarHeight = 52.0;
   static const controlHeight = 32.0;
   static const rowHeight = 40.0;

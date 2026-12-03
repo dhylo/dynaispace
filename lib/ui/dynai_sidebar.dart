@@ -163,62 +163,76 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
 
   Widget _brandHeader(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisSize: MainAxisSize.max,
-      children: [
-        if (_expanded)
-          Expanded(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 40),
+    if (!_expanded) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 40,
+            child: Center(
               child: Image.asset(
-                Theme.of(context).brightness == Brightness.light
-                    ? 'assets/images/dynaispace-logo-horizontal-light.png'
-                    : 'assets/images/dynaispace-logo-horizontal-dark.png',
-                height: 40,
+                'assets/images/dynaispace-logo-mark.png',
+                width: 28,
+                height: 28,
                 fit: BoxFit.contain,
-                alignment: Alignment.centerLeft,
                 filterQuality: FilterQuality.high,
-                errorBuilder: (_, _, _) => Image.asset(
-                  'assets/images/dynaispace-logo-mark.png',
-                  width: 28,
-                  height: 28,
+                errorBuilder: (_, _, _) => Icon(
+                  Icons.auto_awesome,
+                  size: 24,
+                  color: colors.primary,
                 ),
               ),
             ),
-          )
-        else
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            alignment: Alignment.center,
-            child: Image.asset(
-              'assets/images/dynaispace-logo-mark.png',
-              width: 16,
-              height: 16,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, _, _) => Icon(
-                Icons.auto_awesome,
-                size: 14,
-                color: colors.primary,
+          ),
+          const SizedBox(height: 2),
+          SizedBox(
+            width: double.infinity,
+            height: 40,
+            child: IconButton(
+              tooltip: tr('Luas sidebar'),
+              onPressed: _toggleSidebar,
+              icon: const Icon(Icons.menu_open, size: 20),
+              style: IconButton.styleFrom(
+                backgroundColor: colors.surfaceContainerHighest,
+                foregroundColor: colors.onSurfaceVariant,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+                ),
               ),
             ),
           ),
-        if (!_expanded)
-          const SizedBox.shrink(),
+        ],
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.max,
+      children: [
+        Expanded(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 40),
+            child: Image.asset(
+              Theme.of(context).brightness == Brightness.light
+                  ? 'assets/images/dynaispace-logo-horizontal-light.png'
+                  : 'assets/images/dynaispace-logo-horizontal-dark.png',
+              height: 40,
+              fit: BoxFit.contain,
+              alignment: Alignment.centerLeft,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, _, _) => Image.asset(
+                'assets/images/dynaispace-logo-mark.png',
+                width: 28,
+                height: 28,
+              ),
+            ),
+          ),
+        ),
         IconButton(
-          tooltip: tr(_expanded ? 'Ciutkan sidebar' : 'Luas sidebar'),
+          tooltip: tr('Ciutkan sidebar'),
           onPressed: _toggleSidebar,
           padding: EdgeInsets.zero,
           constraints: const BoxConstraints(minWidth: 24, minHeight: 28),
-          icon: Icon(
-            _expanded ? Icons.menu : Icons.menu_open,
-            size: 18,
-          ),
+          icon: const Icon(Icons.menu, size: 18),
         ),
       ],
     );
@@ -238,22 +252,35 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
       if (value != null && context.mounted) widget.onSelected(value);
     }
 
+    if (!_expanded) {
+      final colors = Theme.of(context).colorScheme;
+      return Center(
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: IconButton(
+            tooltip: tr('Buat baru'),
+            onPressed: openMenu,
+            icon: const Icon(Icons.add, size: 22),
+            style: IconButton.styleFrom(
+              backgroundColor: colors.primary,
+              foregroundColor: colors.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       width: double.infinity,
       height: 34,
-      child: _expanded
-          ? FilledButton.icon(
-              onPressed: openMenu,
-              icon: const Icon(Icons.add, size: 16),
-              label: Text(tr('New'), style: const TextStyle(fontSize: 12)),
-            )
-          : IconButton(
-              tooltip: tr('Buat baru'),
-              onPressed: openMenu,
-              icon: const Icon(Icons.add, size: 18),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-            ),
+      child: FilledButton.icon(
+        onPressed: openMenu,
+        icon: const Icon(Icons.add, size: 16),
+        label: Text(tr('New'), style: const TextStyle(fontSize: 12)),
+      ),
     );
   }
 
@@ -294,17 +321,20 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
           },
           borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
           child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            height: 40,
+            padding: EdgeInsets.symmetric(horizontal: _expanded ? 10 : 0),
             decoration: BoxDecoration(
               color: active ? colors.primary.withValues(alpha: 0.14) : null,
               borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
             ),
             child: Row(
+              mainAxisAlignment: _expanded
+                  ? MainAxisAlignment.start
+                  : MainAxisAlignment.center,
               children: [
                 Icon(
                   icon,
-                  size: 17,
+                  size: _expanded ? 17 : 20,
                   color: active ? colors.primary : colors.onSurfaceVariant,
                 ),
                 if (_expanded) ...[
@@ -355,14 +385,19 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
       const tooltips = ['Tema terang', 'Tema gelap', 'Tema sistem'];
       final currentIndex = modes.indexOf(widget.themeMode);
       final nextIndex = (currentIndex + 1) % modes.length;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
-        child: IconButton(
-          tooltip: tr(tooltips[nextIndex]),
-          onPressed: () => widget.onThemeChanged(modes[nextIndex]),
-          icon: Icon(icons[currentIndex], size: 18, color: colors.onSurfaceVariant),
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          padding: EdgeInsets.zero,
+      return Center(
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: IconButton(
+            tooltip: tr(tooltips[nextIndex]),
+            onPressed: () => widget.onThemeChanged(modes[nextIndex]),
+            icon: Icon(
+              icons[currentIndex],
+              size: 20,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
         ),
       );
     }
@@ -441,15 +476,21 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
   Widget _motionSwitch(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     if (!_expanded) {
-      return IconButton(
-        tooltip: tr('Motion minimal'),
-        onPressed: () =>
-            widget.onReducedMotionChanged?.call(!widget.reducedMotion),
-        icon: Icon(
-          widget.reducedMotion
-              ? Icons.motion_photos_off_outlined
-              : Icons.animation_outlined,
-          size: 16,
+      return Center(
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: IconButton(
+            tooltip: tr('Motion minimal'),
+            onPressed: () =>
+                widget.onReducedMotionChanged?.call(!widget.reducedMotion),
+            icon: Icon(
+              widget.reducedMotion
+                  ? Icons.motion_photos_off_outlined
+                  : Icons.animation_outlined,
+              size: 20,
+            ),
+          ),
         ),
       );
     }
@@ -505,10 +546,16 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
   Widget _updateSwitch(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     if (!_expanded) {
-      return IconButton(
-        tooltip: tr('Cek Update'),
-        onPressed: () => checkForUpdate(context, force: true),
-        icon: const Icon(Icons.system_update, size: 16),
+      return Center(
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: IconButton(
+            tooltip: tr('Cek Update'),
+            onPressed: () => checkForUpdate(context, force: true),
+            icon: const Icon(Icons.system_update, size: 20),
+          ),
+        ),
       );
     }
     return Padding(
