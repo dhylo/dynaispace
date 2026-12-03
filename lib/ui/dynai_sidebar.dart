@@ -82,7 +82,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                     _item(context, 'Documents',
                         Icons.description_outlined, true),
                     const SizedBox(height: 6),
-                    if (_expanded) _label(context, tr('Work')),
+                    if (_expanded) _label(context, tr('TAPAS HUB')),
                     _item(context, 'Inspeksi Bulanan',
                         Icons.fact_check_outlined, false),
                     _item(context, 'Evidence SLA Bulanan',

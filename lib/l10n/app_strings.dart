@@ -14,6 +14,7 @@ class AppLocale {
 const Map<String, String> _en = {
   'Workspace': 'Workspace',
   'Work': 'Work',
+  'TAPAS HUB': 'TAPAS HUB',
   'Intelligence': 'Intelligence',
   'System': 'System',
   'Beranda': 'Home',

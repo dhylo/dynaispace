@@ -192,8 +192,7 @@ void main() async {
 
   // Load logo
   try {
-    final byteData =
-        await rootBundle.load('assets/images/dynaispace-logo-mark.png');
+    final byteData = await rootBundle.load('assets/images/logo_tamesti.png');
     store.logoBytes = byteData.buffer.asUint8List();
   } catch (e) {
     print('Error loading logo: $e');
@@ -6583,18 +6582,11 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Image.asset(
-                              'assets/images/dynaispace-logo-mark.png',
+                              'assets/images/logo_tamesti.png',
                               width: 2200,
                               height: 2200,
                               fit: BoxFit.contain,
                               errorBuilder: (ctx, err, st) => const SizedBox.shrink(),
-                            ),
-                            Text(tr('DynaiSpace'),
-                              style: const TextStyle(
-                                fontSize: 80,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF6B7280),
-                              ),
                             ),
                           ],
                         ),
