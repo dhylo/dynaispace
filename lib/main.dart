@@ -1024,7 +1024,7 @@ class _RecentTile extends StatelessWidget {
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
-            '${item.subtitle} · ${DateFormat('dd MMM yyyy', 'id_ID').format(item.updatedAt)}',
+            '${item.subtitle} · ${slaFullDate.format(item.updatedAt)} · ${savedTime.format(item.updatedAt)} WITA',
             style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
           ),
           trailing: const Icon(Icons.chevron_right, size: 18),
