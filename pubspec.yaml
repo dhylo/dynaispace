@@ -55,6 +55,7 @@ flutter:
   assets:
     - assets/images/logo_tamesti.png
     - assets/images/dynaispace-logo-mark.png
+    - assets/images/dynaispace-app-icon.png
     - assets/images/dynaispace-logo-horizontal.png
     - assets/images/dynaispace-logo-horizontal-light.png
     - assets/images/dynaispace-logo-horizontal-dark.png
@@ -65,7 +66,7 @@ msix_config:
   identity_name: com.dhyminho.dynaispace
   msix_version: 0.6.3.0
   publisher: CN=dhyminho
-  logo_path: assets/images/dynaispace-logo-mark.png
+  logo_path: assets/images/dynaispace-app-icon.png
   capabilities: internetClient
   sign_msix: true
   install_certificate: false

@@ -9,6 +9,125 @@ import 'mac_tokens.dart';
 
 const _sidebarCollapsedKey = 'sidebar.collapsed';
 
+/// Sidebar menu item with hover state and conditional tooltip.
+class _SidebarNavItem extends StatefulWidget {
+  final String title;
+  final IconData icon;
+  final bool comingSoon;
+  final bool expanded;
+  final bool active;
+  final VoidCallback onSelected;
+
+  const _SidebarNavItem({
+    required this.title,
+    required this.icon,
+    required this.comingSoon,
+    required this.expanded,
+    required this.active,
+    required this.onSelected,
+  });
+
+  @override
+  State<_SidebarNavItem> createState() => _SidebarNavItemState();
+}
+
+class _SidebarNavItemState extends State<_SidebarNavItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final active = widget.active;
+    final expanded = widget.expanded;
+    final hoverBg = _hovered
+        ? colors.primary.withValues(alpha: 0.10)
+        : (active ? colors.primary.withValues(alpha: 0.14) : null);
+
+    Widget child = MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: InkWell(
+        onTap: () {
+          if (widget.comingSoon) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(tr('${widget.title} akan segera hadir.')),
+                duration: const Duration(seconds: 4),
+              ),
+            );
+            return;
+          }
+          widget.onSelected();
+        },
+        borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+        mouseCursor: MouseCursor.defer,
+        child: Container(
+        height: 40,
+        padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
+        decoration: BoxDecoration(
+          color: hoverBg,
+          borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
+        ),
+        child: Row(
+          mainAxisAlignment: expanded
+              ? MainAxisAlignment.start
+              : MainAxisAlignment.center,
+          children: [
+            Icon(
+              widget.icon,
+              size: expanded ? 17 : 20,
+              color: active ? colors.primary : colors.onSurfaceVariant,
+            ),
+            if (expanded) ...[
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  tr(widget.title),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: active ? colors.primary : colors.onSurface,
+                    fontSize: 12,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+              if (widget.comingSoon)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(tr('soon'),
+                    style: TextStyle(
+                      color: colors.primary,
+                      fontSize: 8,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    ),
+    );
+
+    if (!expanded) {
+      return Tooltip(
+        message: widget.comingSoon ? '${tr(widget.title)} · coming soon' : tr(widget.title),
+        child: child,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: child,
+    );
+  }
+}
+
 bool resolveSidebarExpanded(bool? savedCollapsed, bool compact) =>
     savedCollapsed == null ? !compact : !savedCollapsed;
 
@@ -169,17 +288,17 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: 40,
+            height: 48,
             child: Center(
               child: Image.asset(
-                'assets/images/dynaispace-logo-mark.png',
-                width: 28,
-                height: 28,
+                'assets/images/dynaispace-app-icon.png',
+                width: 40,
+                height: 40,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.high,
                 errorBuilder: (_, _, _) => Icon(
                   Icons.auto_awesome,
-                  size: 24,
+                  size: 34,
                   color: colors.primary,
                 ),
               ),
@@ -220,9 +339,9 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
               alignment: Alignment.centerLeft,
               filterQuality: FilterQuality.high,
               errorBuilder: (_, _, _) => Image.asset(
-                'assets/images/dynaispace-logo-mark.png',
-                width: 28,
-                height: 28,
+                'assets/images/dynaispace-app-icon.png',
+                width: 40,
+                height: 40,
               ),
             ),
           ),
@@ -298,81 +417,15 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
       ),
     );
   }
-
   Widget _item(BuildContext context, String title, IconData icon, bool comingSoon) {
     final active = title == widget.selected;
-    final colors = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Tooltip(
-        message: comingSoon ? '${tr(title)} · coming soon' : tr(title),
-        child: InkWell(
-          onTap: () {
-            if (comingSoon) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(tr('$title akan segera hadir.')),
-                  duration: const Duration(seconds: 4),
-                ),
-              );
-              return;
-            }
-            widget.onSelected(title);
-          },
-          borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-          child: Container(
-            height: 40,
-            padding: EdgeInsets.symmetric(horizontal: _expanded ? 10 : 0),
-            decoration: BoxDecoration(
-              color: active ? colors.primary.withValues(alpha: 0.14) : null,
-              borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
-            ),
-            child: Row(
-              mainAxisAlignment: _expanded
-                  ? MainAxisAlignment.start
-                  : MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: _expanded ? 17 : 20,
-                  color: active ? colors.primary : colors.onSurfaceVariant,
-                ),
-                if (_expanded) ...[
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      tr(title),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: active ? colors.primary : colors.onSurface,
-                        fontSize: 12,
-                        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                  if (comingSoon)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 5, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(tr('soon'),
-                        style: TextStyle(
-                          color: colors.primary,
-                          fontSize: 8,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+    return _SidebarNavItem(
+      title: title,
+      icon: icon,
+      comingSoon: comingSoon,
+      expanded: _expanded,
+      active: active,
+      onSelected: () => widget.onSelected(title),
     );
   }
 
