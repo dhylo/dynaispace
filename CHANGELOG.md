@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.1-alpha
+
+- Logo di tengah QR/barcode PDF dan watermark preview dikembalikan ke `logo_tamesti.png`; teks watermark dihapus. Logo Beranda tetap DynaiSpace.
+- Sidebar: grup menu `Work` diganti menjadi `TAPAS HUB`, berisi Inspeksi Bulanan dan Evidence SLA Bulanan.
+- Sertifikat TTD tidak berubah: tetap `PT. TAMESTI PALIKSSA SEJAHTERA` dengan fingerprint yang sama.
+- Versi aplikasi `0.6.1-alpha+1` (MSIX `0.6.1.0`).
+
 ## v0.6.0-alpha
 
 - **Ekspor/Impor Pekerjaan**: kartu Inspeksi & Evidence SLA kini punya tombol Ekspor (JSON portabel, gambar disematkan base64). Tombol Impor di header membuat salinan dengan ID baru dan menyimpan ulang gambar dengan hash baru — data lama tidak ditimpa.
