@@ -15,6 +15,8 @@ const Map<String, String> _en = {
   'Workspace': 'Workspace',
   'Work': 'Work',
   'TAPAS HUB': 'TAPAS HUB',
+  'Editing': 'Editing',
+  'CapCut PRO': 'CapCut PRO',
   'Intelligence': 'Intelligence',
   'System': 'System',
   'Beranda': 'Home',

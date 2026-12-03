@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:dynaispace/main.dart';
 import 'package:dynaispace/models/inspection.dart';
+import 'package:dynaispace/models/sla_evidence.dart';
 
 void main() {
   Inspection buildInspection({
@@ -100,6 +101,30 @@ void main() {
         list.map((item) => item.id).toList(),
         ['draft-new', 'draft-old', 'final-new', 'final-old'],
       );
+    });
+  });
+
+  group('SlaEvidence edit', () {
+    test('clone tidak mengubah objek asli, updatedAt ikut tersimpan', () {
+      final original = SlaEvidence(
+        id: 'sla-1',
+        bulan: DateTime(2026, 1),
+        lokasi: 'UP3',
+        updatedAt: DateTime(2026, 1, 1, 8, 30),
+      );
+      final clone = SlaEvidence.fromJson(original.toJson());
+      clone.lokasi = 'UP3 BARU';
+      clone.isFinalized = true;
+      clone.updatedAt = DateTime(2026, 1, 2, 14, 32);
+
+      expect(original.lokasi, 'UP3');
+      expect(original.isFinalized, isFalse);
+      expect(original.updatedAt, DateTime(2026, 1, 1, 8, 30));
+
+      final decoded = SlaEvidence.fromJson(clone.toJson());
+      expect(decoded.lokasi, 'UP3 BARU');
+      expect(decoded.isFinalized, isTrue);
+      expect(decoded.updatedAt, DateTime(2026, 1, 2, 14, 32));
     });
   });
 }

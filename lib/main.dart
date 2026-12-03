@@ -173,6 +173,8 @@ const _seedUnitData = <List<String>>[
 
 final dates = DateFormat('dd/MM/yyyy');
 final fullDates = DateFormat('EEEE, dd MMMM yyyy', 'id_ID');
+final savedTime = DateFormat('HH:mm');
+final slaFullDate = DateFormat('dd MMMM yyyy', 'id_ID');
 
 
 int compareInspectionsForList(Inspection a, Inspection b) {
@@ -667,6 +669,13 @@ class AppStore extends ChangeNotifier {
     value.images = migratedImages;
     inspections.removeWhere((item) => item.id == value.id);
     inspections.insert(0, value);
+    await saveAll();
+  }
+
+  Future<void> saveSlaEvidence(SlaEvidence value) async {
+    value.updatedAt = DateTime.now();
+    slaEvidences.removeWhere((item) => item.id == value.id);
+    slaEvidences.insert(0, value);
     await saveAll();
   }
 
@@ -2775,7 +2784,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Text(
-                                '$locationName • ${dates.format(item.date)} • ${item.findings.length} temuan',
+                                '$locationName • ${dates.format(item.date)} • ${item.findings.length} temuan • ${savedTime.format(item.updatedAt)} WITA',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -5367,8 +5376,8 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                     itemCount: evidences.length,
                     itemBuilder: (_, index) {
                       final ev = evidences[index];
-                      final createdLabel =
-                          DateFormat('dd MMM yyyy', 'id_ID').format(ev.updatedAt);
+                      final savedLabel =
+                          '${slaFullDate.format(ev.updatedAt)} · ${savedTime.format(ev.updatedAt)} WITA';
                       final palette = _cardPalette(context);
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
@@ -5403,7 +5412,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Text(
-                                createdLabel,
+                                savedLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -5551,7 +5560,12 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     super.initState();
     final now = DateTime.now();
     _selectedMonth = widget.data?.bulan ?? DateTime(now.year, now.month, 1);
-    _evidence = widget.data ?? SlaEvidence(id: now.millisecondsSinceEpoch.toString(), bulan: _selectedMonth);
+    _evidence = widget.data == null
+        ? SlaEvidence(
+            id: now.millisecondsSinceEpoch.toString(),
+            bulan: _selectedMonth,
+          )
+        : SlaEvidence.fromJson(widget.data!.toJson());
     _locController.text = _evidence.lokasi;
   }
 
@@ -5655,10 +5669,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     _evidence.lokasi = _locController.text.trim();
     _evidence.isFinalized = finalize;
     final store = StoreScope.of(context);
-    if (!store.slaEvidences.any((e) => e.id == _evidence.id)) {
-      store.slaEvidences.add(_evidence);
-    }
-    await store.saveAll();
+    await store.saveSlaEvidence(_evidence);
     if (mounted) Navigator.pop(context, true);
   }
 
