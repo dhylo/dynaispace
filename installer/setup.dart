@@ -159,7 +159,7 @@ Future<bool> _installCertificate(String exePath, String cerPath) async {
   // Parent waits for child to finish before continuing.
   final escapedExe = exePath.replaceAll('"', '\"\"');
   final escapedCer = cerPath.replaceAll('"', '\"\"');
-  final psCmd = 'Start-Process -FilePath "' + escapedExe + '" -ArgumentList @("--elevated-cert", "' + escapedCer + '") -Verb RunAs -Wait -PassThru | Select-Object -ExpandProperty ExitCode';
+  final psCmd = '\$p = Start-Process -FilePath "' + escapedExe + '" -ArgumentList @("--elevated-cert", "' + escapedCer + '") -Verb RunAs -Wait -PassThru; \$p.ExitCode';
   final proc = await Process.run(
     'powershell',
     ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
