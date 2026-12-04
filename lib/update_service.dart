@@ -236,6 +236,11 @@ Future<void> _downloadAndInstallWindows(
     final fileName = 'dynaispace-${release.tag}.msix';
     final filePath = path.join(dir.path, fileName);
 
+    // Validate HTTPS only
+    if (!downloadUrl.startsWith('https://')) {
+      throw Exception('Only HTTPS downloads allowed');
+    }
+
     final request = http.Request('GET', Uri.parse(downloadUrl));
     request.headers['Accept'] = 'application/octet-stream';
 
@@ -258,7 +263,8 @@ Future<void> _downloadAndInstallWindows(
     client.close();
 
     // Install MSIX via PowerShell with ForceApplicationShutdown
-    final script = "Add-AppxPackage -Path '$filePath' -ForceApplicationShutdown";
+    final escapedPath = filePath.replaceAll("'", "''");
+    final script = "Add-AppxPackage -Path '$escapedPath' -ForceApplicationShutdown";
     final proc = await Process.run(
       'powershell',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],

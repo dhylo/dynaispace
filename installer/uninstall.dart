@@ -8,33 +8,24 @@ const certThumbprint = '083ef188d66ae6201e18e583dd13cc78386d0870';
 const packageIdentity = 'com.dhyminho.dynaispace';
 
 void main(List<String> args) async {
-
-  // If launched with --elevated-remove-cert <cerPath>, only remove cert and exit.
-  if (args.length == 2 && args[0] == '--elevated-remove-cert') {
-    final cerFile = File(args[1]);
-    if (!cerFile.existsSync()) exit(1);
-
-    final proc = await Process.run(
-      'certutil',
-      ['-delstore', '-f', 'TrustedPeople', cerFile.path],
-    );
-    exit(proc.exitCode == 0 ? 0 : 1);
-  }
-
   final shouldRemoveData = await promptRemoveData();
+  
+  // Remove certificate first (needs elevation)
+  final certInstalled = await _checkCertificate(certThumbprint);
+  if (certInstalled) {
+    stdout.writeln('Certificate found. Removing...');
+    if (await _removeCertificate(certThumbprint)) {
+      stdout.writeln('Certificate removed successfully.');
+    } else {
+      stderr.writeln('Certificate removal failed.');
+    }
+  }
+  
   await removeAppxPackage(shouldRemoveData);
 
+  // Cleanup temp cer file if exists
   final cerFile = File('${Platform.environment['WINDIR']}\\Temp\\dynaispace-setup.cer');
   if (cerFile.existsSync()) {
-    final certInstalled = await _checkCertificate(certThumbprint);
-    if (certInstalled) {
-      stdout.writeln('Certificate found. Removing...');
-      if (await _removeCertificate(Platform.resolvedExecutable, cerFile.path)) {
-        stdout.writeln('Certificate removed successfully.');
-      } else {
-        stderr.writeln('Certificate removal failed.');
-      }
-    }
     cerFile.deleteSync();
   }
 
@@ -82,11 +73,10 @@ Future<bool> _checkCertificate(String thumbprint) async {
   }
 }
 
-Future<bool> _removeCertificate(String exePath, String cerPath) async {
-  final escapedExe = exePath.replaceAll('"', '\"\"');
-  final escapedCer = cerPath.replaceAll('"', '\"\"');
+Future<bool> _removeCertificate(String thumbprint) async {
+  // Use certutil to delete by thumbprint directly
   final psCmd = '''
-\$p = Start-Process -FilePath "$escapedExe" -ArgumentList @("--elevated-remove-cert", "$escapedCer") -Verb RunAs -Wait -PassThru
+\$p = Start-Process -FilePath "certutil" -ArgumentList @("-delstore", "-f", "TrustedPeople", "$thumbprint") -Verb RunAs -Wait -PassThru
 \$p.ExitCode
 ''';
   final proc = await Process.run(
