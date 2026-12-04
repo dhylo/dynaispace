@@ -104,6 +104,59 @@ void main() {
     });
   });
 
+  group('SlaEvidence sort', () {
+    test('draft di puncak per bulan, finalized tetap di bawahnya', () {
+      final list = <SlaEvidence>[
+        SlaEvidence(
+          id: 'nov-final',
+          bulan: DateTime(2026, 11),
+          lokasi: 'UP3',
+          updatedAt: DateTime(2026, 11, 10),
+          isFinalized: true,
+        ),
+        SlaEvidence(
+          id: 'oct-draft-old',
+          bulan: DateTime(2026, 10),
+          lokasi: 'ULP',
+          updatedAt: DateTime(2026, 10, 5),
+        ),
+        SlaEvidence(
+          id: 'oct-final-new',
+          bulan: DateTime(2026, 10),
+          lokasi: 'ULP',
+          updatedAt: DateTime(2026, 10, 20),
+          isFinalized: true,
+        ),
+        SlaEvidence(
+          id: 'oct-draft-new',
+          bulan: DateTime(2026, 10),
+          lokasi: 'ULP',
+          updatedAt: DateTime(2026, 10, 25),
+        ),
+        SlaEvidence(
+          id: 'sep-final',
+          bulan: DateTime(2026, 9),
+          lokasi: 'ULP',
+          updatedAt: DateTime(2026, 9, 15),
+          isFinalized: true,
+        ),
+      ];
+
+      list.sort(compareSlaEvidenceForList);
+
+      expect(
+        list.map((item) => '${item.id} (${item.isFinalized ? 'final' : 'draft'})').toList(),
+        [
+          'oct-draft-new (draft)',
+          'oct-draft-old (draft)',
+          'nov-final (final)',
+          'oct-final-new (final)',
+          'sep-final (final)',
+        ],
+      );
+    });
+  });
+
   group('SlaEvidence edit', () {
     test('clone tidak mengubah objek asli, updatedAt ikut tersimpan', () {
       final original = SlaEvidence(

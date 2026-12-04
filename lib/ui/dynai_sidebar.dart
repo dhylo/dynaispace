@@ -61,7 +61,11 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
         },
         borderRadius: BorderRadius.circular(MacMetrics.smallRadius),
         mouseCursor: MouseCursor.defer,
-        child: Container(
+        hoverColor: Colors.transparent,
+        splashColor: colors.primary.withValues(alpha: 0.1),
+        highlightColor: Colors.transparent,
+        child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
         height: 40,
         padding: EdgeInsets.symmetric(horizontal: expanded ? 10 : 0),
         decoration: BoxDecoration(

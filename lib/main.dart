@@ -184,6 +184,15 @@ int compareInspectionsForList(Inspection a, Inspection b) {
   return b.updatedAt.compareTo(a.updatedAt);
 }
 
+int compareSlaEvidenceForList(SlaEvidence a, SlaEvidence b) {
+  if (a.isFinalized != b.isFinalized) {
+    return a.isFinalized ? 1 : -1;
+  }
+  final byMonth = b.bulan.compareTo(a.bulan);
+  if (byMonth != 0) return byMonth;
+  return b.updatedAt.compareTo(a.updatedAt);
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID');
@@ -5243,7 +5252,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
     final store = StoreScope.of(context);
     final theme = Theme.of(context);
     final all = store.slaEvidences.toList()
-      ..sort((a, b) => b.bulan.compareTo(a.bulan));
+      ..sort(compareSlaEvidenceForList);
     final periods = <String>{...all.map((e) => periodKey(e.bulan))}.toList()
       ..sort((a, b) => b.compareTo(a));
     final q = query.trim().toLowerCase();
