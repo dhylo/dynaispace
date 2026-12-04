@@ -10,6 +10,16 @@ void main(List<String> args) async {
   const releaseName = 'v0.6.4-alpha';
   const cerName = 'dynaispace.cer';
 
+  // If launched with --install-msix <msixPath>, only install MSIX and exit.
+  if (args.length == 1 && args[0].startsWith('--install-msix ')) {
+    final msixPath = args[0].substring('--install-msix '.length);
+    final proc = await Process.run(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Add-AppxPackage -Path \"' + msixPath + '\"'],
+    );
+    exit(proc.exitCode == 0 ? 0 : 1);
+  }
+
   // If launched with --elevated-cert <cerPath>, only install cert and exit.
   if (args.length == 2 && args[0] == '--elevated-cert') {
     final proc = await Process.run(
@@ -140,8 +150,7 @@ Future<bool> _checkCertificate(String thumbprint) async {
 Future<bool> _installCertificate(String exePath, String cerPath) async {
   // Re-launch self as elevated with --elevated-cert flag.
   // Parent waits for child to finish before continuing.
-  final psCmd =
-      "Start-Process -FilePath '$exePath' -ArgumentList '--elevated-cert','$cerPath' -Verb RunAs -Wait -PassThru | Select-Object -ExpandProperty ExitCode";
+  final psCmd = '''\nStart-Process -FilePath \"$exePath\" -ArgumentList @('--elevated-cert', ('\"' + \"$cerPath\" + '\"')) -Verb RunAs -Wait -PassThru | Select-Object -ExpandProperty ExitCode\n''';
   final proc = await Process.run(
     'powershell',
     ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
