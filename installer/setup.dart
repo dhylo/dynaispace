@@ -3,16 +3,24 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 void main(List<String> args) async {
-  const certThumbprint = '083ef188d66ae6201e1e18e583dd13cc78386d0870';
+  const certThumbprint = '083ef188d66ae6201e18e583dd13cc78386d0870';
   const repo = 'dhylo/dynaispace-release';
   const releaseName = 'v0.6.4-alpha';
   const cerName = 'dynaispace.cer';
 
+  // If launched with --elevated-cert <cerPath>, only install cert and exit.
+  if (args.length == 2 && args[0] == '--elevated-cert') {
+    final proc = await Process.run(
+      'certutil',
+      ['-addstore', '-f', 'TrustedPeople', args[1]],
+    );
+    exit(proc.exitCode == 0 ? 0 : 1);
+  }
+
   final tempDir = Directory.systemTemp.createTempSync('dynaispace-setup-');
-  stdout.write('DynaiSpace Installer\n');
+  stdout.writeln('DynaiSpace Installer');
   stdout.write('Checking GitHub release... ');
 
   final release = await _getLatestRelease(repo, releaseName);
@@ -50,7 +58,7 @@ void main(List<String> args) async {
     stdout.writeln('MISSING');
     stdout.writeln('Certificate required for sideloading. Installing...');
 
-    if (await _installCertificate(cerPath)) {
+    if (await _installCertificate(Platform.resolvedExecutable, cerPath.path)) {
       stdout.writeln('Certificate installed successfully.');
     } else {
       stderr.writeln('Certificate installation failed.');
@@ -129,25 +137,18 @@ Future<bool> _checkCertificate(String thumbprint) async {
   }
 }
 
-Future<bool> _installCertificate(File cerPath) async {
-  final certPath = cerPath.path.replaceAll('"', '\\"');
-  final script = '''
-certutil -addstore -f TrustedPeople "$certPath"
-''';
-  final scriptFile = File('${Directory.systemTemp.path}\\_install-cert.ps1');
-  await scriptFile.writeAsString(script);
-
-  try {
-    final proc = await Process.start(
-      'powershell',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptFile.path],
-    );
-    await proc.stderr.transform(utf8.decoder).join();
-    final exit = await proc.exitCode;
-    return exit == 0;
-  } finally {
-    scriptFile.deleteSync();
-  }
+Future<bool> _installCertificate(String exePath, String cerPath) async {
+  // Re-launch self as elevated with --elevated-cert flag.
+  // Parent waits for child to finish before continuing.
+  final psCmd =
+      "Start-Process -FilePath '$exePath' -ArgumentList '--elevated-cert','$cerPath' -Verb RunAs -Wait -PassThru | Select-Object -ExpandProperty ExitCode";
+  final proc = await Process.run(
+    'powershell',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
+  );
+  // ExitCode from the elevated child process
+  final out = proc.stdout.toString().trim();
+  return out == '0';
 }
 
 Future<bool> _installMsix(File msixPath) async {
