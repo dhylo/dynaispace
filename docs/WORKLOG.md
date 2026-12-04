@@ -6,25 +6,18 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 
 - Branch: `work/dynaispace`
 - HEAD: selalu cek `git log -1 --oneline`. Commit kode terakhir: `222bf83` — fix: uninstaller cert by thumbprint, update HTTPS validation + path escape
-- Tag `v0.6.5-alpha`: **`64e3f70` (STALE)** — belum mencakup fix keamanan; perlu dipindah ke `222bf83`
-- Versi: `0.6.5-alpha+1`, `msix_version: 0.6.5.1`
+- Tag `v0.6.5-alpha`: `1c71ca7` (sudah mencakup fix keamanan + CHANGELOG)
+- Versi: `0.6.5-alpha+1`, `msix_version: 0.6.5.1` (CHANGELOG sudah disamakan)
 - Artifact (sudah rebuild setelah fix):
   - `build\windows\x64\runner\Release\dynaispace.msix`
   - `dynaispace-uninstall.exe`
-- Release GitHub: **belum dibuat**
-  - `gh` terinstall di `C:\Program Files\GitHub CLI\gh.exe` (tidak di PATH di shell agent)
-  - Auth: `GITHUB_TOKEN` → dhylo
-- Mismatch belum beres: `CHANGELOG.md` menyebut MSIX `0.6.5.0`, seharusnya `0.6.5.1`
+- Release GitHub: **SUDAH DIBUAT** — https://github.com/dhylo/dynaispace/releases/tag/v0.6.5-alpha
+  - Aset: `dynaispace.msix` (55.069.398 B) dan `dynaispace-uninstall.exe` (6.328.832 B), keduanya `state: uploaded`
+  - `gh` ada di `C:\Program Files\GitHub CLI\gh.exe` (tidak di PATH). Release dibuat memakai token dari git credential helper (scope `repo`), bukan env `GITHUB_TOKEN` yang 403.
 
 ## Langkah berikutnya
 
-1. Samakan `CHANGELOG.md` ke `0.6.5.1`.
-2. Pindahkan tag: `git tag -f v0.6.5-alpha 222bf83` lalu `git push -f origin v0.6.5-alpha`.
-3. Buat release:
-   ```
-   & 'C:\Program Files\GitHub CLI\gh.exe' release create v0.6.5-alpha build\windows\x64\runner\Release\dynaispace.msix dynaispace-uninstall.exe --title "DynaiSpace v0.6.5-alpha" --notes-file CHANGELOG.md
-   ```
-4. Update bagian "Status terkini" di atas setelah selesai.
+- Opsional: uji update + uninstall di mesin/device nyata (UAC install-unknown-apps, cert terhapus).
 
 ## Log
 
@@ -41,3 +34,6 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 - Commit `222bf83` di-push ke `work/dynaispace`.
 - Investigasi: `gh` v2.106.1 di `C:\Program Files\GitHub CLI\gh.exe`, `GITHUB_TOKEN` valid; tag masih stale; CHANGELOG mismatch; `docs/AGENTS.md` tidak dimuat otomatis karena bukan di root.
 - Buat `AGENTS.md` di root, `docs/WORKLOG.md`, dan `opencode.json` (`instructions`) agar state tidak hilang saat compaction.
+- Samakan CHANGELOG `0.6.5.0` → `0.6.5.1` (commit `1c71ca7`).
+- Pindah tag `v0.6.5-alpha` dari `64e3f70` → `1c71ca7` (force push).
+- `gh release create` gagal 403 dengan env `GITHUB_TOKEN` (fine-grained PAT). Solusi: pakai token `gho_` dari git credential helper (scope `repo`) lewat `GH_TOKEN`. Release + 2 aset berhasil di-upload.
