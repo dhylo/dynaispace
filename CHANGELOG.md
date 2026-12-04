@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.5-alpha
+
+- Uninstaller native Dart (`dynaispace-uninstall.exe`): hapus MSIX package + cert + sisa file.
+- Update in-app (Windows + Android): stream download dan auto-install tanpa buka browser.
+- Menu uninstall di dialog update (Windows saja).
+- Versi aplikasi `0.6.5-alpha+1` (MSIX `0.6.5.0`).
+
 ## v0.6.4-alpha
 
 - Urutan Evidence SLA: draft di puncak per bulan, lalu bulan terbaru, tie-break `updatedAt` terbaru.

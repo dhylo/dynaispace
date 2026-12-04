@@ -2,18 +2,21 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 
 import 'l10n/app_strings.dart';
 import 'version.dart';
+import 'platform_check.dart';
+import 'uninstall_service.dart';
 
 const _releasesUrl =
     'https://api.github.com/repos/dhylo/dynaispace-release/releases?per_page=20';
 const _lastVersionKey = 'update.lastVersion';
 
-/// Nomor versi numerik dari tag seperti `v0.5.3-alpha+1`.
 int versionNumber(String value) {
   final match = RegExp(r'(\d+)\.(\d+)\.(\d+)').firstMatch(value);
   if (match == null) return 0;
@@ -22,7 +25,6 @@ int versionNumber(String value) {
       int.parse(match.group(3)!);
 }
 
-/// Batas bawah rentang log: versi tersimpan vs versi binary yang berjalan.
 String lowerVersion(String? saved, String installed) {
   if (saved == null || saved.trim().isEmpty) return installed;
   return versionNumber(saved) < versionNumber(installed) ? saved : installed;
@@ -71,7 +73,6 @@ List<ReleaseNote> parseReleaseNotes(List<dynamic> raw) {
   return result;
 }
 
-/// Release yang lebih baru dari [baseline], diurutkan dari versi user ke terbaru.
 List<ReleaseNote> releasesSince(List<ReleaseNote> releases, String baseline) {
   final base = versionNumber(baseline);
   final result = releases
@@ -99,13 +100,12 @@ String downloadUrlFor(ReleaseNote? release) {
   for (final url in release.assetUrls) {
     if (url.toLowerCase().endsWith(ext)) return url;
   }
-  return release.htmlUrl;
+  return '';
 }
 
 bool _updateChecked = false;
 
 Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
-  // Update checker dipakai build Windows (MSIX) dan Android (APK).
   if (!Platform.isWindows && !Platform.isAndroid) return;
   if (_updateChecked && !force) return;
   _updateChecked = true;
@@ -188,33 +188,229 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
             onPressed: () => Navigator.pop(ctx),
             child: Text(newer ? tr('Nanti') : tr('Tutup')),
           ),
-          if (newer)
+          if (newer) ...[
             FilledButton(
               onPressed: () async {
-                final launched = await launchUrl(
-                  Uri.parse(openUrl),
-                  mode: LaunchMode.externalApplication,
-                );
-                if (!launched && ctx.mounted) {
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(
-                      content: Text(tr('Gagal membuka halaman unduh')),
-                      duration: const Duration(seconds: 4),
-                    ),
-                  );
+                // Save version before install — app will restart/close
+                await prefs.setString(_lastVersionKey, latest!.tag);
+                if (isWindows) {
+                  await _downloadAndInstallWindows(ctx, latest!, openUrl);
+                } else if (isAndroid) {
+                  await _downloadAndInstallAndroid(ctx, latest!, openUrl);
                 }
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: Text(tr('Unduh')),
+              child: Text(tr('Install')),
             ),
+            if (isWindows)
+              TextButton(
+                onPressed: () async {
+                  final uninstalled = await runUninstaller(preserveData: true);
+                  if (uninstalled && ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(
+                        content: Text(tr('DynaiSpace berhasil di-uninstall')),
+                        duration: const Duration(seconds: 4),
+                      ),
+                    );
+                  }
+                },
+                child: Text(tr('Uninstall')),
+              ),
+          ],
         ],
       ),
     );
-
-    // Tandai sudah dilihat agar modal tidak muncul dua kali untuk versi ini.
-    await prefs.setString(_lastVersionKey, appVersion);
   } catch (e) {
-    // Offline / GitHub tidak merespon → diam untuk user, tapi tercatat di log.
     debugPrint('Update check failed: $e');
+  }
+}
+
+Future<void> _downloadAndInstallWindows(
+  BuildContext context,
+  ReleaseNote release,
+  String downloadUrl,
+) async {
+  try {
+    final dir = Directory.systemTemp;
+    final fileName = 'dynaispace-${release.tag}.msix';
+    final filePath = path.join(dir.path, fileName);
+
+    final request = http.Request('GET', Uri.parse(downloadUrl));
+    request.headers['Accept'] = 'application/octet-stream';
+
+    final client = http.Client();
+    final response = await client.send(request);
+
+    if (response.statusCode != 200) {
+      client.close();
+      throw Exception('Download failed: ${response.statusCode}');
+    }
+
+    final file = File(filePath);
+    final sink = file.openWrite();
+
+    await for (final bytes in response.stream) {
+      sink.add(bytes);
+    }
+
+    await sink.close();
+    client.close();
+
+    // Install MSIX via PowerShell with ForceApplicationShutdown
+    final script = "Add-AppxPackage -Path '$filePath' -ForceApplicationShutdown";
+    final proc = await Process.run(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
+    );
+
+    if (proc.exitCode != 0) {
+      debugPrint('PowerShell failed: ${proc.stderr}');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('Gagal menginstall update')),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Update berhasil diinstall')),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
+  } catch (e) {
+    debugPrint('Windows install failed: $e');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal menginstall update')),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
+  }
+}
+
+Future<void> _downloadAndInstallAndroid(
+  BuildContext context,
+  ReleaseNote release,
+  String downloadUrl,
+) async {
+  try {
+    const channel = MethodChannel('dynaispace/install');
+
+    // Check permission first
+    final canInstall = await channel.invokeMethod<bool>('canInstallPackages');
+    if (canInstall != true) {
+      if (!context.mounted) return;
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('Izinkan instal aplikasi')),
+          content: Text(
+            tr(
+              'DynaiSpace perlu izin untuk menginstal update dari sumber tidak dikenal. Buka pengaturan untuk memberikan izin?',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('Batal')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(tr('Buka pengaturan')),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(tr('Instalasi dibatalkan')),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
+        return;
+      }
+      await channel.invokeMethod('openInstallSettings');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('Buka pengaturan, aktifkan izin, lalu ulangi update')),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
+      return;
+    }
+
+    // Use cache directory — matches FileProvider cache-path
+    final dir = await getTemporaryDirectory();
+    final fileName = 'dynaispace-${release.tag}.apk';
+    final filePath = path.join(dir.path, fileName);
+
+    final request = http.Request('GET', Uri.parse(downloadUrl));
+    request.headers['Accept'] = 'application/vnd.android.package-archive';
+
+    final client = http.Client();
+    final response = await client.send(request);
+
+    if (response.statusCode != 200) {
+      client.close();
+      throw Exception('Download failed: ${response.statusCode}');
+    }
+
+    final file = File(filePath);
+    final sink = file.openWrite();
+
+    await for (final bytes in response.stream) {
+      sink.add(bytes);
+    }
+
+    await sink.close();
+    client.close();
+
+    // Invoke Android installer via MethodChannel
+    final installResult = await channel.invokeMethod<bool>('installApk', {'path': filePath});
+
+    if (installResult == true) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('Installer APK dibuka')),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } else {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(tr('Gagal membuka installer')),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    }
+  } catch (e) {
+    debugPrint('Android install failed: $e');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Gagal menginstall update')),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+    }
   }
 }

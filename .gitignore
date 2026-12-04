@@ -52,6 +52,8 @@ analyze_output.txt
 dynaispace-*.apk
 dynaispace-*.msix
 dynaispace.cer
+dynaispace-setup.exe
+dynaispace-uninstall.exe
 
 # Widget Preview related
 .widget_preview/

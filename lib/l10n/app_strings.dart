@@ -260,6 +260,15 @@ const Map<String, String> _en = {
   'Foto baru': 'New photos',
   'Export berhasil': 'Export successful',
   'Terexport ke': 'Exported to',
+
+  // Update & Uninstall
+  'Install': 'Install',
+  'Uninstall': 'Uninstall',
+  'Gagal menginstall update': 'Failed to install update',
+  'Update berhasil diinstall': 'Update installed successfully',
+  'Installer APK dibuka': 'APK installer opened',
+  'Gagal membuka installer': 'Failed to open installer',
+  'DynaiSpace berhasil di-uninstall': 'DynaiSpace uninstalled successfully',
 };
 
 String tr(String id) =>

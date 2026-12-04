@@ -7,7 +7,7 @@ import 'dart:io';
 void main(List<String> args) async {
   const certThumbprint = '083ef188d66ae6201e18e583dd13cc78386d0870';
   const repo = 'dhylo/dynaispace-release';
-  const releaseName = 'v0.6.4-alpha';
+  const releaseName = 'v0.6.5-alpha';
   const cerName = 'dynaispace.cer';
 
   // If launched with --elevated-cert <cerPath>, only install cert and exit.
