@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.6.4-alpha
+
+- Urutan Evidence SLA: draft di puncak per bulan, lalu bulan terbaru, tie-break `updatedAt` terbaru.
+- Sidebar: animasi hover lebih halus dan logo saat collapsed memakai ikon aplikasi.
+- Ikon aplikasi Windows `app_icon.ico` diregenerasi menjadi multi-size (16px sampai 256px).
+- Versi aplikasi `0.6.4-alpha+1` (MSIX `0.6.4.0`).
+
 ## v0.6.3-alpha
 
 - Logika edit SLA disamakan dengan Inspeksi: form mengedit clone, `updatedAt` diperbarui saat simpan Draft/Selesai lewat `saveSlaEvidence`.
