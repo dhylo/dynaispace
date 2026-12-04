@@ -54,6 +54,11 @@ void main(List<String> args) async {
   final cerPath = await _download(tempDir, cerAsset);
   stdout.writeln('${cerPath.lengthSync()} bytes');
 
+  // Copy .cer to a shared, admin-accessible location before elevation.
+  // %TEMP% differs between the invoking user and the UAC admin account.
+  final sharedCerPath = File('${Platform.environment['WINDIR']}\\Temp\\dynaispace-setup.cer');
+  await cerPath.copy(sharedCerPath.path);
+
   stdout.write('Checking certificate... ');
 
   final certInstalled = await _checkCertificate(certThumbprint);
@@ -61,22 +66,26 @@ void main(List<String> args) async {
     stdout.writeln('MISSING');
     stdout.writeln('Certificate required for sideloading. Installing...');
 
-    if (await _installCertificate(Platform.resolvedExecutable, cerPath.path)) {
+    if (await _installCertificate(Platform.resolvedExecutable, sharedCerPath.path)) {
       // Re-verify after installation
       if (await _checkCertificate(certThumbprint)) {
         stdout.writeln('Certificate installed successfully.');
       } else {
         stderr.writeln('Certificate installed but thumbprint mismatch.');
+        sharedCerPath.deleteSync();
         tempDir.deleteSync(recursive: true);
         exit(1);
       }
     } else {
       stderr.writeln('Certificate installation failed.');
+      sharedCerPath.deleteSync();
       tempDir.deleteSync(recursive: true);
       exit(1);
     }
+    sharedCerPath.deleteSync();
   } else {
     stdout.writeln('OK');
+    sharedCerPath.deleteSync();
   }
 
   stdout.write('Installing ${msixPath.path.split('\\').last}... ');
