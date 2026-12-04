@@ -5,7 +5,7 @@
 - Uninstaller native Dart (`dynaispace-uninstall.exe`): hapus MSIX package + cert + sisa file.
 - Update in-app (Windows + Android): stream download dan auto-install tanpa buka browser.
 - Menu uninstall di dialog update (Windows saja).
-- Versi aplikasi `0.6.5-alpha+1` (MSIX `0.6.5.0`).
+- Versi aplikasi `0.6.5-alpha+1` (MSIX `0.6.5.1`).
 
 ## v0.6.4-alpha
 
