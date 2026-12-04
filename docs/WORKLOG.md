@@ -5,7 +5,7 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 ## Status terkini (2026-12-05)
 
 - Branch: `work/dynaispace`
-- HEAD: `222bf83` — fix: uninstaller cert by thumbprint, update HTTPS validation + path escape
+- HEAD: selalu cek `git log -1 --oneline`. Commit kode terakhir: `222bf83` — fix: uninstaller cert by thumbprint, update HTTPS validation + path escape
 - Tag `v0.6.5-alpha`: **`64e3f70` (STALE)** — belum mencakup fix keamanan; perlu dipindah ke `222bf83`
 - Versi: `0.6.5-alpha+1`, `msix_version: 0.6.5.1`
 - Artifact (sudah rebuild setelah fix):
