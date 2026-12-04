@@ -10,21 +10,14 @@ void main(List<String> args) async {
   const releaseName = 'v0.6.4-alpha';
   const cerName = 'dynaispace.cer';
 
-  // If launched with --install-msix <msixPath>, only install MSIX and exit.
-  if (args.length == 1 && args[0].startsWith('--install-msix ')) {
-    final msixPath = args[0].substring('--install-msix '.length);
-    final proc = await Process.run(
-      'powershell',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', 'Add-AppxPackage -Path \"' + msixPath + '\"'],
-    );
-    exit(proc.exitCode == 0 ? 0 : 1);
-  }
-
   // If launched with --elevated-cert <cerPath>, only install cert and exit.
   if (args.length == 2 && args[0] == '--elevated-cert') {
+    final cerFile = File(args[1]);
+    if (!cerFile.existsSync()) exit(1);
+
     final proc = await Process.run(
       'certutil',
-      ['-addstore', '-f', 'TrustedPeople', args[1]],
+      ['-addstore', '-f', 'TrustedPeople', cerFile.path],
     );
     exit(proc.exitCode == 0 ? 0 : 1);
   }
@@ -69,7 +62,14 @@ void main(List<String> args) async {
     stdout.writeln('Certificate required for sideloading. Installing...');
 
     if (await _installCertificate(Platform.resolvedExecutable, cerPath.path)) {
-      stdout.writeln('Certificate installed successfully.');
+      // Re-verify after installation
+      if (await _checkCertificate(certThumbprint)) {
+        stdout.writeln('Certificate installed successfully.');
+      } else {
+        stderr.writeln('Certificate installed but thumbprint mismatch.');
+        tempDir.deleteSync(recursive: true);
+        exit(1);
+      }
     } else {
       stderr.writeln('Certificate installation failed.');
       tempDir.deleteSync(recursive: true);
@@ -123,7 +123,14 @@ Future<File> _download(Directory dir, Map<String, dynamic> asset) async {
   request.headers.add('User-Agent', 'DynaiSpace-Setup/1.0');
 
   final response = await request.close();
-  final bytes = await response.expand((chunk) => chunk).toList();
+  if (response.statusCode != 200) {
+    throw Exception('Download failed: ${response.statusCode}');
+  }
+
+  final bytes = <int>[];
+  await for (final chunk in response) {
+    bytes.addAll(chunk);
+  }
   await filePath.writeAsBytes(bytes);
 
   client.close();
