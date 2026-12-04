@@ -48,5 +48,10 @@ app.*.map.json
 "OUTPUT CONTOH EVIDENCE SLA.pdf"
 analyze_output.txt
 
+# Rilis GitHub assets
+dynaispace-*.apk
+dynaispace-*.msix
+dynaispace.cer
+
 # Widget Preview related
 .widget_preview/
