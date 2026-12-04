@@ -157,7 +157,9 @@ Future<bool> _checkCertificate(String thumbprint) async {
 Future<bool> _installCertificate(String exePath, String cerPath) async {
   // Re-launch self as elevated with --elevated-cert flag.
   // Parent waits for child to finish before continuing.
-  final psCmd = '''\nStart-Process -FilePath \"$exePath\" -ArgumentList @('--elevated-cert', ('\"' + \"$cerPath\" + '\"')) -Verb RunAs -Wait -PassThru | Select-Object -ExpandProperty ExitCode\n''';
+  final escapedExe = exePath.replaceAll('"', '\"\"');
+  final escapedCer = cerPath.replaceAll('"', '\"\"');
+  final psCmd = 'Start-Process -FilePath "' + escapedExe + '" -ArgumentList @("--elevated-cert", "' + escapedCer + '") -Verb RunAs -Wait -PassThru | Select-Object -ExpandProperty ExitCode';
   final proc = await Process.run(
     'powershell',
     ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
