@@ -12,6 +12,7 @@
 - APK: `flutter build apk --release`
 - Uninstaller: `dart compile exe installer/uninstall.dart -o dynaispace-uninstall.exe`
 - Build ulang artifact setelah perubahan kode — jangan upload MSIX lama.
+- **Jangan pakai `Set-Content` PowerShell untuk file Dart/MD yang punya karakter non-ASCII** (`·`, `°`, `×`, `—`): PowerShell menulis cp1252 dan merusak UTF-8. Pakai Python (`read_bytes`/`decode('utf-8')`/`encode('utf-8')`) atau `edit`/`write` tool.
 
 ## Release
 - **Repo release yang dipakai updater: `dhylo/dynaispace-release`** (hardcoded di `lib/update_service.dart` dan `lib/ui/dynai_sidebar.dart`). `dhylo/dynaispace` adalah repo source — release di sana tidak terlihat aplikasi.

@@ -5,24 +5,22 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 ## Status terkini (2026-12-05)
 
 - Branch: `work/dynaispace`
-- HEAD: selalu cek `git log -1 --oneline`. Commit kode terakhir: `504f278` — build: bump Android versionCode to 2 for 0.6.5 update
-- Tag `v0.6.5-alpha`: `1c71ca7` (sudah mencakup fix keamanan + CHANGELOG)
-- Versi: `0.6.5-alpha+2` (Android `versionCode 2`), `msix_version: 0.6.5.1`
-- Artifact (sudah rebuild setelah fix & bump versi):
-  - `build\windows\x64\runner\Release\dynaispace.msix` → `build\release-assets\dynaispace-0.6.5.msix`
-  - `build\app\outputs\flutter-apk\app-release.apk` → `build\release-assets\dynaispace-0.6.5.apk`
+- HEAD: selalu cek `git log -1 --oneline`. Commit kode terakhir: `616bdb2` — build: bump to v0.6.6-alpha and fix UTF-8 encoding
+- Tag source repo: `v0.6.5-alpha` = `1c71ca7`, `v0.6.6-alpha` = `616bdb2`
+- Versi: `0.6.6-alpha+3` (Android `versionCode 3`), `msix_version: 0.6.6.1`
+- Artifact (sudah rebuild setelah localization + perbaikan UTF-8):
+  - `build\windows\x64\runner\Release\dynaispace.msix` → `build\release-assets\dynaispace-0.6.6.msix`
+  - `build\app\outputs\flutter-apk\app-release.apk` → `build\release-assets\dynaispace-0.6.6.apk`
   - `dynaispace-uninstall.exe`, `dynaispace.cer`
-- **Release aktif (yang dibaca updater)**: https://github.com/dhylo/dynaispace-release/releases/tag/v0.6.5-alpha
-  - Aset: `dynaispace-0.6.5.msix`, `dynaispace-0.6.5.apk`, `dynaispace.cer`, `dynaispace-uninstall.exe` — semua `state: uploaded`
-- Release salah di `dhylo/dynaispace` (repo source) **sudah dihapus**; tag `v0.6.5-alpha` di repo source dibiarkan. Hanya repo `dynaispace-release` yang punya release.
-- **Perubahan terbaru (bahasa + update/uninstall) belum dirilis**: MSIX/APK masih sesuai release `v0.6.5-alpha`. `dynaispace-uninstall.exe` sudah dibangun ulang. Rilis berikutnya ditunda sampai uji nyata selesai.
+- **Release aktif (yang dibaca updater)**: https://github.com/dhylo/dynaispace-release/releases/tag/v0.6.6-alpha
+  - Aset: `dynaispace-0.6.6.msix`, `dynaispace-0.6.6.apk`, `dynaispace.cer`, `dynaispace-uninstall.exe` — semua `state: uploaded`
+- Release `v0.6.5-alpha` masih ada sebagai riwayat; release salah di repo source sudah dihapus.
 
 ## Langkah berikutnya
 
-- Uji nyata (GUI, butuh user): buka app 0.6.4.0 → cek update → Install → konfirmasi UAC.
+- Uji nyata (GUI, butuh user): buka app 0.6.4.0 → cek update → harus muncul `v0.6.6-alpha` → Install → konfirmasi UAC.
 - Uji uninstall: cert `083ef188...` harus hilang dari `TrustedPeople`.
-- Android: uji update di device (permission "Install unknown apps"), `versionCode` sudah 2 > 1.
-- Setelah uji oke: bump versi (`versionNumber()` hanya membaca `x.y.z`, jadi pakai `v0.6.6-alpha`), build ulang MSIX/APK, rilis ke `dynaispace-release`.
+- Android: uji update di device (permission "Install unknown apps"), `versionCode` 3 > 2.
 
 ## Log
 
@@ -53,3 +51,6 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 - Update: tambah indikator progres unduh (%) di dialog; tombol dinonaktifkan saat proses; rollback `_lastVersionKey` bila instal gagal; validasi HTTPS di Android; pesan error menyertakan detail; `flutter analyze lib installer` bersih dari error.
 - Uninstall: `runUninstaller()` kini mengembalikan `UninstallResult` — package tetap dihapus walau sertifikat gagal; pesan hasil dibedakan (berhasil / sebagian / gagal). Standalone `installer/uninstall.dart` mengikuti perilaku yang sama.
 - `dynaispace-uninstall.exe` dibangun ulang. MSIX/APK belum dibangun ulang karena rilis ditunda sampai uji nyata.
+- Bump versi ke `0.6.6-alpha+3` / `msix_version 0.6.6.1` (commit `616bdb2`); tag `v0.6.6-alpha` di-push ke repo source.
+- **Perbaikan UTF-8**: script replacement PowerShell mengubah karakter non-ASCII di `lib/main.dart` menjadi byte cp1252 (`·` → `0xB7`), menyebabkan peringatan build. Dikonversi balik ke UTF-8 via Python; semua file teks terverifikasi UTF-8 valid. Build ulang APK (versionCode 3) + MSIX tanpa warning UTF-8.
+- Release `v0.6.6-alpha` dibuat di `dhylo/dynaispace-release` dengan 4 aset; endpoint API mengonfirmasi sebagai rilis terbaru.
