@@ -13,7 +13,7 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
   - `build\app\outputs\flutter-apk\app-release.apk` → `build\release-assets\dynaispace-0.6.7.apk`
   - `dynaispace-uninstall.exe`, `dynaispace.cer`
 - **Release aktif (yang dibaca updater)**: https://github.com/dhylo/dynaispace-release/releases/tag/v0.6.7-alpha
-  - Aset: `dynaispace-0.6.7.msix`, `dynaispace-0.6.7.apk`, `dynaispace.cer`, `dynaispace-uninstall.exe` — semua `state: uploaded`
+  - Aset: `dynaispace-0.6.7.msix`, `dynaispace-0.6.7.apk`, `dynaispace.cer`, `dynaispace-uninstall.exe`, `dynaispace-setup.exe` — semua `state: uploaded`
 - Riwayat: `v0.6.5-alpha`, `v0.6.6-alpha` masih ada.
 
 ## Langkah berikutnya
@@ -22,6 +22,7 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 - Tekan `Pasang ulang` → lihat status progres di dialog; kalau gagal, baca `%TEMP%\dynaispace-update.log`.
 - Tekan `Copot` → konfirmasi UAC → cek sertifikat `083ef188...` hilang dari `TrustedPeople`.
 - Android: uji update di device (permission "Install unknown apps"), `versionCode` 4 > 3.
+- Untuk mesin dengan app lama yang tombol Install/Uninstall-nya tidak merespons: pakai `dynaispace-setup.exe` dari release (jalan di luar app) untuk upgrade ke 0.6.7; `dynaispace-uninstall.exe` untuk menghapus.
 
 ## Log
 
@@ -61,3 +62,4 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 - Perbaikan: status & error ditampilkan **di dalam dialog**, jejak proses ditulis ke `%TEMP%\dynaispace-update.log`, `onError` diteruskan dari fungsi unduh, dan uninstall selalu melaporkan hasil.
 - Tombol `Pasang ulang`/`Copot` kini tampil juga saat **Cek Update manual** walau tidak ada versi lebih baru (`notes.isEmpty && !force` tidak langsung return).
 - Bump ke `0.6.7-alpha+4` / MSIX `0.6.7.1` (commit `ca84baf`), tag `v0.6.7-alpha` di-push, release dibuat dengan 4 aset.
+- Solusi untuk versi lama: `dynaispace-setup.exe` dibangun dari `installer/setup.dart` (sudah mengarah ke tag `v0.6.7-alpha`) dan di-upload ke release. User lama bisa upgrade tanpa memakai tombol di dalam app. Total aset release sekarang 5.
