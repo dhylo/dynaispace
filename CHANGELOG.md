@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.6.7-alpha
+- Perbaikan diagnosis update/uninstall: status dan error ditampilkan di dalam dialog, serta jejak proses ditulis ke `%TEMP%\dynaispace-update.log`.
+- Tombol `Pasang ulang` dan `Copot` kini selalu tersedia lewat menu **Cek Update** manual, tidak hanya saat ada versi lebih baru.
+- Versi aplikasi `0.6.7-alpha+4` (MSIX `0.6.7.1`, Android `versionCode 4`).
+
 ## v0.6.6-alpha
 - Bahasa: seluruh teks UI yang masih Inggris kini memakai Bahasa Indonesia (`Baru`, `Instal`, `Ruang Kerja`, `Cetak PDF`, dll.); mode Inggris tetap tersedia.
 - Update: indikator progres unduh, tombol dinonaktifkan saat proses, dan versi dikembalikan bila instal gagal.

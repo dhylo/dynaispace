@@ -105,6 +105,21 @@ String downloadUrlFor(ReleaseNote? release) {
 
 bool _updateChecked = false;
 
+/// Tulis jejak proses ke file agar kegagalan bisa dibaca meski UI diam.
+Future<void> _logUpdate(String message) async {
+  try {
+    final file = File(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}dynaispace-update.log',
+    );
+    await file.writeAsString(
+      '${DateTime.now().toIso8601String()} $message\n',
+      mode: FileMode.append,
+    );
+  } catch (_) {
+    // Logging tidak boleh menggagalkan proses utama.
+  }
+}
+
 Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
   if (!Platform.isWindows && !Platform.isAndroid) return;
   if (_updateChecked && !force) return;
@@ -131,7 +146,7 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
 
     final releases = parseReleaseNotes(decoded);
     final notes = releasesSince(releases, baseline);
-    if (notes.isEmpty) return;
+    if (notes.isEmpty && !force) return;
     if (!context.mounted) return;
 
     final newer = hasNewerVersion(releases, appVersion);
@@ -141,6 +156,8 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
 
     var busy = false;
     var progress = 0.0;
+    var status = '';
+    var error = '';
 
     await showDialog<void>(
       context: context,
@@ -182,6 +199,17 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
                     ),
                     const SizedBox(height: 12),
                   ],
+                  if (status.isNotEmpty || error.isNotEmpty) ...[
+                    Text(
+                      status,
+                      style: TextStyle(color: Theme.of(ctx).colorScheme.primary),
+                    ),
+                    if (error.isNotEmpty)
+                      Text(
+                        error,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                  ],
                 ],
               ),
             ),
@@ -192,12 +220,17 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
             onPressed: busy ? null : () => Navigator.pop(ctx),
             child: Text(newer ? tr('Nanti') : tr('Tutup')),
           ),
-          if (newer) ...[
+          if (openUrl.isNotEmpty) ...[
             FilledButton(
               onPressed: busy
                   ? null
                   : () async {
-                      setState(() => busy = true);
+                      setState(() {
+                        busy = true;
+                        status = tr('Menyiapkan unduhan...');
+                        error = '';
+                      });
+                      await _logUpdate('Instal dimulai: $openUrl');
                       final release = latest;
                       if (release == null) return;
                       final previous = prefs.getString(_lastVersionKey);
@@ -209,13 +242,27 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
                               ctx,
                               release,
                               openUrl,
-                              onProgress: (v) => setState(() => progress = v),
+                              onProgress: (v) => setState(() {
+                                progress = v;
+                                status = '${tr('Mengunduh')} ${(v * 100).toInt()}%';
+                              }),
+                              onError: (message) => setState(() {
+                                error = message;
+                                status = '';
+                              }),
                             )
                           : await _downloadAndInstallAndroid(
                               ctx,
                               release,
                               openUrl,
-                              onProgress: (v) => setState(() => progress = v),
+                              onProgress: (v) => setState(() {
+                                progress = v;
+                                status = '${tr('Mengunduh')} ${(v * 100).toInt()}%';
+                              }),
+                              onError: (message) => setState(() {
+                                error = message;
+                                status = '';
+                              }),
                             );
                       // Kalau gagal, kembalikan versi agar update ditawarkan lagi.
                       if (!ok) {
@@ -226,13 +273,19 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
                         }
                       }
                       if (!ctx.mounted) return;
-                      setState(() => busy = false);
-                      Navigator.pop(ctx);
+                      setState(() {
+                        busy = false;
+                        status = '';
+                        if (!ok) error = tr('Gagal menginstall update');
+                      });
+                      if (ok) Navigator.pop(ctx);
                     },
               child: Text(
                 progress > 0 && progress < 1
                     ? '${tr('Mengunduh')} ${(progress * 100).toInt()}%'
-                    : tr('Instal'),
+                    : newer
+                        ? tr('Instal')
+                        : tr('Pasang ulang'),
               ),
             ),
             if (isWindows)
@@ -240,23 +293,30 @@ Future<void> checkForUpdate(BuildContext context, {bool force = false}) async {
                 onPressed: busy
                     ? null
                     : () async {
+                        setState(() {
+                          busy = true;
+                          status = tr('Menghapus aplikasi...');
+                          error = '';
+                        });
                         final result =
                             await runUninstaller(preserveData: true);
-                        if (ctx.mounted) {
-                          final message = !result.success
-                              ? tr('Gagal menghapus aplikasi')
-                              : result.complete
-                                  ? tr('DynaiSpace berhasil di-uninstall')
-                                  : tr(
-                                      'Aplikasi dihapus, sertifikat gagal dihapus',
-                                    );
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(
-                              content: Text(message),
-                              duration: const Duration(seconds: 6),
-                            ),
-                          );
-                        }
+                        await _logUpdate(
+                          'Uninstall: package=${result.packageRemoved}, '
+                          'sertifikat=${result.certificateRemoved}',
+                        );
+                        if (!ctx.mounted) return;
+                        final message = !result.success
+                            ? tr('Gagal menghapus aplikasi')
+                            : result.complete
+                                ? tr('DynaiSpace berhasil di-uninstall')
+                                : tr(
+                                    'Aplikasi dihapus, sertifikat gagal dihapus',
+                                  );
+                        setState(() {
+                          busy = false;
+                          status = message;
+                          if (!result.success) error = message;
+                        });
                       },
                 child: Text(tr('Copot')),
               ),
@@ -275,8 +335,10 @@ Future<bool> _downloadAndInstallWindows(
   ReleaseNote release,
   String downloadUrl, {
   void Function(double)? onProgress,
+  void Function(String)? onError,
 }) async {
   try {
+    await _logUpdate('Mulai unduh MSIX: $downloadUrl');
     final dir = Directory.systemTemp;
     final fileName = 'dynaispace-${release.tag}.msix';
     final filePath = path.join(dir.path, fileName);
@@ -313,6 +375,7 @@ Future<bool> _downloadAndInstallWindows(
     await sink.close();
     client.close();
     onProgress?.call(1.0);
+    await _logUpdate('Unduh MSIX selesai: $received byte → $filePath');
 
     // Pasang MSIX lewat PowerShell; aplikasi ditutup saat pemasangan.
     final escapedPath = filePath.replaceAll("'", "''");
@@ -322,13 +385,19 @@ Future<bool> _downloadAndInstallWindows(
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
     );
 
+    await _logUpdate(
+      'PowerShell Add-AppxPackage exit=${proc.exitCode}, '
+      'stderr=${proc.stderr.toString().trim()}',
+    );
     if (proc.exitCode != 0) {
       final detail = proc.stderr.toString().trim();
       debugPrint('Gagal memasang MSIX: $detail');
+      final message = '${tr('Gagal menginstall update')}: $detail';
+      onError?.call(message);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${tr('Gagal menginstall update')}: $detail'),
+            content: Text(message),
             duration: const Duration(seconds: 6),
           ),
         );
@@ -347,10 +416,13 @@ Future<bool> _downloadAndInstallWindows(
     return true;
   } catch (e) {
     debugPrint('Pemasangan Windows gagal: $e');
+    await _logUpdate('Pemasangan Windows gagal: $e');
+    final message = '${tr('Gagal menginstall update')}: $e';
+    onError?.call(message);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${tr('Gagal menginstall update')}: $e'),
+          content: Text(message),
           duration: const Duration(seconds: 6),
         ),
       );
@@ -364,6 +436,7 @@ Future<bool> _downloadAndInstallAndroid(
   ReleaseNote release,
   String downloadUrl, {
   void Function(double)? onProgress,
+  void Function(String)? onError,
 }) async {
   try {
     const channel = MethodChannel('dynaispace/install');
@@ -468,6 +541,8 @@ Future<bool> _downloadAndInstallAndroid(
       return true;
     }
 
+    await _logUpdate('Gagal membuka installer APK');
+    onError?.call(tr('Gagal membuka installer'));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -479,10 +554,13 @@ Future<bool> _downloadAndInstallAndroid(
     return false;
   } catch (e) {
     debugPrint('Pemasangan Android gagal: $e');
+    await _logUpdate('Pemasangan Android gagal: $e');
+    final message = '${tr('Gagal menginstall update')}: $e';
+    onError?.call(message);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${tr('Gagal menginstall update')}: $e'),
+          content: Text(message),
           duration: const Duration(seconds: 6),
         ),
       );

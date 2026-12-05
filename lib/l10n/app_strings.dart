@@ -307,6 +307,9 @@ const Map<String, String> _en = {
   'Sertifikat gagal dihapus': 'Failed to remove certificate',
   'Gagal menghapus aplikasi': 'Failed to remove the app',
   'Aplikasi dihapus, sertifikat gagal dihapus': 'App removed, but certificate removal failed',
+  'Menyiapkan unduhan...': 'Preparing download...',
+  'Menghapus aplikasi...': 'Removing app...',
+  'Pasang ulang': 'Reinstall',
 };
 
 String tr(String id) =>

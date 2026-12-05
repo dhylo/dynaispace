@@ -9,6 +9,21 @@ import 'l10n/app_strings.dart';
 const String packageIdentity = 'com.dhyminho.dynaispace';
 const String certThumbprint = '083ef188d66ae6201e18e583dd13cc78386d0870';
 
+Future<void> _logUninstall(String message) async {
+  try {
+    final file = File(
+      '${Platform.environment['TEMP'] ?? Directory.systemTemp.path}'
+      '${Platform.pathSeparator}dynaispace-update.log',
+    );
+    await file.writeAsString(
+      '${DateTime.now().toIso8601String()} $message\n',
+      mode: FileMode.append,
+    );
+  } catch (_) {
+    // Abaikan kegagalan logging.
+  }
+}
+
 class UninstallResult {
   final bool certificateRemoved;
   final bool packageRemoved;
@@ -28,6 +43,7 @@ class UninstallResult {
 /// 3. Hapus package MSIX terakhir (aplikasi akan tertutup)
 Future<UninstallResult> runUninstaller({bool preserveData = true}) async {
   var certificateRemoved = true;
+  await _logUninstall('Uninstall dimulai (preserveData=$preserveData)');
 
   try {
     // 1. Cek lalu hapus sertifikat
@@ -52,6 +68,10 @@ if (\$cert) { exit 0 } else { exit 1 }
         ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
       );
 
+      await _logUninstall(
+        'certutil exit=${elevProc.stdout.toString().trim()}, '
+        'stderr=${elevProc.stderr.toString().trim()}',
+      );
       if (elevProc.stdout.toString().trim() != '0') {
         stderr.writeln(tr('Sertifikat gagal dihapus'));
         certificateRemoved = false;
@@ -79,6 +99,10 @@ if (\$pkg) {
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', removeScript],
     );
 
+    await _logUninstall(
+      'Remove-AppxPackage exit=${proc.exitCode}, '
+      'stderr=${proc.stderr.toString().trim()}',
+    );
     if (proc.exitCode != 0) {
       stderr.writeln('${tr('Gagal menghapus aplikasi')}: ${proc.stderr}');
       return UninstallResult(

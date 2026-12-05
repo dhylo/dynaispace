@@ -1,7 +1,7 @@
 name: dynaispace
 description: "DynaiSpace - Everything works better together."
 publish_to: 'none'
-version: 0.6.6-alpha+3
+version: 0.6.7-alpha+4
 
 environment:
   sdk: ^3.13.3
@@ -64,7 +64,7 @@ msix_config:
   display_name: DynaiSpace
   publisher_display_name: DynaiSpace
   identity_name: com.dhyminho.dynaispace
-  msix_version: 0.6.6.1
+  msix_version: 0.6.7.1
   publisher: CN=dhyminho
   logo_path: assets/images/dynaispace-app-icon.png
   capabilities: internetClient
