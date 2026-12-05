@@ -1,44 +1,53 @@
 // Copyright 2026 DynaiSpace. All rights reserved.
-// Uninstalls dynaispace MSIX, removes certificate, and cleans up temp files.
+// Menghapus package MSIX DynaiSpace, sertifikat, dan file sementara.
 
 import 'dart:convert' show utf8;
-import 'dart:io' show exit, File, Platform, Process, ProcessException, stderr, stdin, stdout;
+import 'dart:io' show File, Platform, Process, ProcessException, stderr, stdin, stdout;
 
 const certThumbprint = '083ef188d66ae6201e18e583dd13cc78386d0870';
 const packageIdentity = 'com.dhyminho.dynaispace';
 
 void main(List<String> args) async {
   final shouldRemoveData = await promptRemoveData();
-  
-  // Remove certificate first (needs elevation)
+
+  // Hapus sertifikat lebih dulu (butuh elevasi)
+  var certificateRemoved = true;
   final certInstalled = await _checkCertificate(certThumbprint);
   if (certInstalled) {
-    stdout.writeln('Certificate found. Removing...');
-    if (await _removeCertificate(certThumbprint)) {
-      stdout.writeln('Certificate removed successfully.');
-    } else {
-      stderr.writeln('Certificate removal failed.');
+    stdout.writeln('Sertifikat ditemukan. Menghapus...');
+    certificateRemoved = await _removeCertificate(certThumbprint);
+    if (!certificateRemoved) {
+      stderr.writeln('Sertifikat gagal dihapus.');
     }
   }
-  
-  await removeAppxPackage(shouldRemoveData);
 
-  // Cleanup temp cer file if exists
+  // Tetap hapus package walau sertifikat gagal
+  final packageRemoved = await removeAppxPackage(shouldRemoveData);
+
+  // Bersihkan file .cer sementara bila ada
   final cerFile = File('${Platform.environment['WINDIR']}\\Temp\\dynaispace-setup.cer');
   if (cerFile.existsSync()) {
     cerFile.deleteSync();
   }
 
-  stdout.writeln('DynaiSpace uninstalled successfully.');
+  if (!packageRemoved) {
+    stderr.writeln('Gagal menghapus aplikasi.');
+    return;
+  }
+  if (!certificateRemoved) {
+    stdout.writeln('Aplikasi dihapus, tetapi sertifikat gagal dihapus.');
+    return;
+  }
+  stdout.writeln('DynaiSpace berhasil di-uninstall.');
 }
 
 Future<bool> promptRemoveData() async {
-  stdout.write('Remove app data? [y/N]: ');
+  stdout.write('Hapus data aplikasi? [y/N]: ');
   final input = stdin.readLineSync()?.trim().toLowerCase();
   return input == 'y';
 }
 
-Future<void> removeAppxPackage(bool removeData) async {
+Future<bool> removeAppxPackage(bool removeData) async {
   final command = removeData ? 'Remove-AppxPackage' : 'Remove-AppxPackage -PreserveApplicationData';
   final script = '''
 \$pkg = Get-AppxPackage -Name '${packageIdentity}'
@@ -52,8 +61,10 @@ if (\$pkg) {
   );
 
   if (proc.exitCode != 0) {
-    stderr.write('Error removing package: ${proc.stderr}\n');
+    stderr.writeln('Gagal menghapus package: ${proc.stderr}');
+    return false;
   }
+  return true;
 }
 
 Future<bool> _checkCertificate(String thumbprint) async {
@@ -74,7 +85,7 @@ Future<bool> _checkCertificate(String thumbprint) async {
 }
 
 Future<bool> _removeCertificate(String thumbprint) async {
-  // Use certutil to delete by thumbprint directly
+  // Hapus langsung berdasarkan thumbprint memakai certutil
   final psCmd = '''
 \$p = Start-Process -FilePath "certutil" -ArgumentList @("-delstore", "-f", "TrustedPeople", "$thumbprint") -Verb RunAs -Wait -PassThru
 \$p.ExitCode

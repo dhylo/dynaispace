@@ -15,12 +15,14 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 - **Release aktif (yang dibaca updater)**: https://github.com/dhylo/dynaispace-release/releases/tag/v0.6.5-alpha
   - Aset: `dynaispace-0.6.5.msix`, `dynaispace-0.6.5.apk`, `dynaispace.cer`, `dynaispace-uninstall.exe` — semua `state: uploaded`
 - Release salah di `dhylo/dynaispace` (repo source) **sudah dihapus**; tag `v0.6.5-alpha` di repo source dibiarkan. Hanya repo `dynaispace-release` yang punya release.
+- **Perubahan terbaru (bahasa + update/uninstall) belum dirilis**: MSIX/APK masih sesuai release `v0.6.5-alpha`. `dynaispace-uninstall.exe` sudah dibangun ulang. Rilis berikutnya ditunda sampai uji nyata selesai.
 
 ## Langkah berikutnya
 
 - Uji nyata (GUI, butuh user): buka app 0.6.4.0 → cek update → Install → konfirmasi UAC.
 - Uji uninstall: cert `083ef188...` harus hilang dari `TrustedPeople`.
 - Android: uji update di device (permission "Install unknown apps"), `versionCode` sudah 2 > 1.
+- Setelah uji oke: bump versi (`versionNumber()` hanya membaca `x.y.z`, jadi pakai `v0.6.6-alpha`), build ulang MSIX/APK, rilis ke `dynaispace-release`.
 
 ## Log
 
@@ -45,3 +47,9 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 - Cek APK lama `versionCode=1`; bump pubspec ke `+2` (commit `504f278`). Build ulang APK (73,3 MB) + MSIX.
 - Release `v0.6.5-alpha` dibuat di `dhylo/dynaispace-release` dengan 4 aset; endpoint release API terkonfirmasi menampilkan versi terbaru.
 - Release duplikat di repo source `dhylo/dynaispace` dihapus (`gh release delete --yes`); release repo utuh dengan 4 aset.
+
+### 2026-12-06
+- Bahasa: ganti key UI Inggris jadi Indonesia di `app_strings.dart` + call site (New→Baru, Install→Instal, Uninstall→Copot, Workspace→Ruang Kerja, dll.); tambah entri Inggris untuk key baru; terjemahkan pesan/komentar di `installer/setup.dart`, `installer/uninstall.dart`, `lib/update_service.dart`, `lib/uninstall_service.dart`, dan docs (`docs/AGENTS.md`, `HANDOFF.md`, `PROJECT_MEMORY.md`).
+- Update: tambah indikator progres unduh (%) di dialog; tombol dinonaktifkan saat proses; rollback `_lastVersionKey` bila instal gagal; validasi HTTPS di Android; pesan error menyertakan detail; `flutter analyze lib installer` bersih dari error.
+- Uninstall: `runUninstaller()` kini mengembalikan `UninstallResult` — package tetap dihapus walau sertifikat gagal; pesan hasil dibedakan (berhasil / sebagian / gagal). Standalone `installer/uninstall.dart` mengikuti perilaku yang sama.
+- `dynaispace-uninstall.exe` dibangun ulang. MSIX/APK belum dibangun ulang karena rilis ditunda sampai uji nyata.

@@ -1,18 +1,36 @@
-// Uninstall helper service.
-// Uses PowerShell with runFullTrust capability (MSIX) to remove certificate then package.
+// Layanan uninstall internal.
+// Memakai PowerShell dengan capability runFullTrust (MSIX):
+// hapus sertifikat, bersihkan file .cer, lalu hapus package terakhir.
 
 import 'dart:io';
+
+import 'l10n/app_strings.dart';
 
 const String packageIdentity = 'com.dhyminho.dynaispace';
 const String certThumbprint = '083ef188d66ae6201e18e583dd13cc78386d0870';
 
-/// Runs uninstall non-interactively.
-/// 1. Remove cert from LocalMachine\TrustedPeople (elevated)
-/// 2. Cleanup temp .cer file if present
-/// 3. Remove MSIX package (last)
-Future<bool> runUninstaller({bool preserveData = true}) async {
+class UninstallResult {
+  final bool certificateRemoved;
+  final bool packageRemoved;
+
+  const UninstallResult({
+    required this.certificateRemoved,
+    required this.packageRemoved,
+  });
+
+  bool get success => packageRemoved;
+  bool get complete => packageRemoved && certificateRemoved;
+}
+
+/// Menjalankan uninstall tanpa interaksi.
+/// 1. Hapus sertifikat dari LocalMachine\TrustedPeople (elevated)
+/// 2. Bersihkan file .cer di Temp bila ada
+/// 3. Hapus package MSIX terakhir (aplikasi akan tertutup)
+Future<UninstallResult> runUninstaller({bool preserveData = true}) async {
+  var certificateRemoved = true;
+
   try {
-    // 1. Remove certificate from LocalMachine\TrustedPeople (elevated)
+    // 1. Cek lalu hapus sertifikat
     final certCheckScript = '''
 \$cert = Get-ChildItem -Path Cert:\LocalMachine\TrustedPeople | Where-Object { \$_.Thumbprint -eq '$certThumbprint' }
 if (\$cert) { exit 0 } else { exit 1 }
@@ -24,7 +42,6 @@ if (\$cert) { exit 0 } else { exit 1 }
     );
 
     if (certCheck.exitCode == 0) {
-      // Certificate exists, remove it with elevation (certutil direct)
       final psCmd = '''
 \$p = Start-Process -FilePath "certutil.exe" -ArgumentList @("-delstore", "TrustedPeople", "$certThumbprint") -Verb RunAs -Wait -PassThru
 \$p.ExitCode
@@ -36,18 +53,19 @@ if (\$cert) { exit 0 } else { exit 1 }
       );
 
       if (elevProc.stdout.toString().trim() != '0') {
-        stderr.write('Certificate removal failed.\n');
-        return false;
+        stderr.writeln(tr('Sertifikat gagal dihapus'));
+        certificateRemoved = false;
+        // Tetap lanjut: package harus tetap bisa dihapus.
       }
     }
 
-    // 2. Cleanup temp cer file if present
+    // 2. Bersihkan file .cer sementara
     final tempCer = File('${Platform.environment['WINDIR']}\\Temp\\dynaispace-setup.cer');
     if (await tempCer.exists()) {
       await tempCer.delete();
     }
 
-    // 3. Remove MSIX package (last — this kills the running app)
+    // 3. Hapus package (terakhir — menutup aplikasi yang berjalan)
     final preserveArg = preserveData ? '-PreserveApplicationData' : '';
     final removeScript = '''
 \$pkg = Get-AppxPackage -Name '$packageIdentity'
@@ -62,12 +80,22 @@ if (\$pkg) {
     );
 
     if (proc.exitCode != 0) {
-      stderr.write('Error removing package: ${proc.stderr}\n');
-      return false;
+      stderr.writeln('${tr('Gagal menghapus aplikasi')}: ${proc.stderr}');
+      return UninstallResult(
+        certificateRemoved: certificateRemoved,
+        packageRemoved: false,
+      );
     }
 
-    return true;
-  } on ProcessException {
-    return false;
+    return UninstallResult(
+      certificateRemoved: certificateRemoved,
+      packageRemoved: true,
+    );
+  } on ProcessException catch (e) {
+    stderr.writeln('${tr('Gagal menghapus aplikasi')}: $e');
+    return UninstallResult(
+      certificateRemoved: certificateRemoved,
+      packageRemoved: false,
+    );
   }
 }

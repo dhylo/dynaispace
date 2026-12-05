@@ -1,4 +1,4 @@
-ï»¿import 'dart:async';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -730,7 +730,7 @@ class _HomePageState extends State<HomePage> {
       items: [
         PopupMenuItem(value: 'New Inspection', child: Text(tr('Inspeksi baru'))),
         PopupMenuItem(
-            value: 'New SLA', child: Text(tr('Evidence SLA baru'))),
+            value: 'New SLA', child: Text(tr('Bukti SLA baru'))),
       ],
     );
     if (value != null && context.mounted) _navigateMacMenu(context, value);
@@ -781,7 +781,7 @@ class _HomePageState extends State<HomePage> {
         selected: 'Beranda',
         onSelected: (value) => _navigateMacMenu(context, value),
         title: tr('Beranda'),
-        subtitle: tr('DynaiSpace Â· Everything works better together.'),
+        subtitle: tr('DynaiSpace · Everything works better together.'),
         child: _HomeWorkspace(
           greeting: _greeting(),
           recent: recent,
@@ -877,7 +877,7 @@ class _HomeWorkspace extends StatelessWidget {
                     _FadeSlideIn(
                       index: 2,
                       animate: animate,
-                      child: Text(tr('Your space. Your momentum.'),
+                      child: Text(tr('Ruang Anda. Momentum Anda.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 32,
@@ -891,7 +891,7 @@ class _HomeWorkspace extends StatelessWidget {
                     _FadeSlideIn(
                       index: 3,
                       animate: animate,
-                      child: Text(tr('A connected space for your projects, work, documents, and ideas.'),
+                      child: Text(tr('Ruang terhubung untuk proyek, pekerjaan, dokumen, dan ide Anda.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
@@ -911,7 +911,7 @@ class _HomeWorkspace extends StatelessWidget {
                           FilledButton.icon(
                             onPressed: onCreate,
                             icon: const Icon(Icons.add, size: 17),
-                            label: Text(tr('Create new')),
+                            label: Text(tr('Buat baru')),
                           ),
                           OutlinedButton.icon(
                             onPressed: () => ScaffoldMessenger.of(context)
@@ -923,7 +923,7 @@ class _HomeWorkspace extends StatelessWidget {
                             ),
                             icon: const Icon(Icons.auto_awesome_outlined,
                                 size: 17),
-                            label: Text(tr('Ask Dynai AI Â· coming soon')),
+                            label: Text(tr('Tanya Dynai AI · segera hadir')),
                           ),
                         ],
                       ),
@@ -937,7 +937,7 @@ class _HomeWorkspace extends StatelessWidget {
                           Icon(Icons.history,
                               size: 16, color: colors.onSurfaceVariant),
                           const SizedBox(width: 8),
-                          Text(tr('Recent work'),
+                          Text(tr('Pekerjaan Terbaru'),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -986,7 +986,7 @@ class _HomeWorkspace extends StatelessWidget {
                             child: OutlinedButton.icon(
                               onPressed: onOpenInspection,
                               icon: const Icon(Icons.fact_check_outlined),
-                              label: Text(tr('Work Reports')),
+                              label: Text(tr('Laporan Pekerjaan')),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -994,7 +994,7 @@ class _HomeWorkspace extends StatelessWidget {
                             child: OutlinedButton.icon(
                               onPressed: onOpenSla,
                               icon: const Icon(Icons.photo_library_outlined),
-                              label: Text(tr('SLA Evidence')),
+                              label: Text(tr('Bukti SLA')),
                             ),
                           ),
                         ],
@@ -1033,7 +1033,7 @@ class _RecentTile extends StatelessWidget {
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
-            '${item.subtitle} Â· ${slaFullDate.format(item.updatedAt)} Â· ${savedTime.format(item.updatedAt)} WITA',
+            '${item.subtitle} · ${slaFullDate.format(item.updatedAt)} · ${savedTime.format(item.updatedAt)} WITA',
             style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
           ),
           trailing: const Icon(Icons.chevron_right, size: 18),
@@ -1196,7 +1196,7 @@ class MasterPage extends StatelessWidget {
           children: [
             const SizedBox(height: 8),
             MacSection(
-              title: tr('Master Data'),
+              title: tr('Data Master'),
               child: Column(
                 children: [
                   MasterTile('Master Unit', Icons.business, () {
@@ -2217,7 +2217,7 @@ Future<void> showVerificationDialog(BuildContext context) async {
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(ctx2),
-                    child: Text(tr('OK')),
+                    child: Text(tr('Oke')),
                   ),
                 ],
               ),
@@ -2406,7 +2406,7 @@ class _StaffDialogState extends State<_StaffDialog> {
                 OutlinedButton.icon(
                   onPressed: pickSignature,
                   icon: const Icon(Icons.upload_file, size: 16),
-                  label: Text(tr('Upload')),
+                  label: Text(tr('Unggah')),
                 ),
                 if (signature != null)
                   IconButton(
@@ -2505,7 +2505,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 items: [
                   DropdownMenuItem(
                       value: 'id', child: Text(tr('Bahasa Indonesia'))),
-                  DropdownMenuItem(value: 'en', child: Text(tr('English'))),
+                  DropdownMenuItem(value: 'en', child: Text(tr('Inggris'))),
                 ],
                 onChanged: (value) {
                   if (value != null) store.setLocale(value);
@@ -2653,7 +2653,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
               }
               await store.saveAll();
               if (mounted) {
-                showAppSnack(context, tr('Import berhasil'));
+                showAppSnack(context, tr('Impor berhasil'));
               }
             } catch (e) {
               if (mounted) {
@@ -2793,7 +2793,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Text(
-                                '$locationName â€¢ ${dates.format(item.date)} â€¢ ${item.findings.length} temuan â€¢ ${savedTime.format(item.updatedAt)} WITA',
+                                '$locationName • ${dates.format(item.date)} • ${item.findings.length} temuan • ${savedTime.format(item.updatedAt)} WITA',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -2824,7 +2824,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                     bytes: bytes,
                                   );
                                   if (result != null && mounted) {
-                                    showAppSnack(context, tr('Export berhasil'));
+                                    showAppSnack(context, tr('Ekspor berhasil'));
                                   }
                                 },
                                 icon: const Icon(
@@ -2992,7 +2992,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
         onSelected: _handleNavigation,
         showSidebar: false,
         title: tr('Inspeksi Bulanan'),
-        subtitle: tr('Halaman 1 Â· Data & Temuan'),
+        subtitle: tr('Halaman 1 · Data & Temuan'),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Center(
@@ -3055,7 +3055,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                                             if (u == null) {
                                               return 'Unit tidak ditemukan';
                                             }
-                                            return '${u.name} â€” ${store.locationNameFor(u)}';
+                                            return '${u.name} — ${store.locationNameFor(u)}';
                                           })(),
                                     style: const TextStyle(fontSize: 14),
                                     overflow: TextOverflow.ellipsis,
@@ -3239,7 +3239,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                         onPressed: () async {
                           final saved = await saveFormData();
                           if (saved && context.mounted) {
-                            showAppSnack(context, tr('Draft inspeksi tersimpan'));
+                            showAppSnack(context, tr('Draf inspeksi tersimpan'));
                           }
                         },
                         icon: const Icon(Icons.save_outlined),
@@ -3680,7 +3680,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
             onSelected: _handleNavigation,
             showSidebar: false,
             title: tr('Dokumentasi'),
-            subtitle: tr('Halaman 2 Â· Evidence'),
+            subtitle: tr('Halaman 2 · Evidence'),
             body: DropTarget(
               onDragEntered: (detail) => setState(() => _isDragging = true),
               onDragExited: (detail) => setState(() => _isDragging = false),
@@ -3752,7 +3752,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                     Icons.content_paste,
                                     size: 16,
                                   ),
-                                  label: Text(tr('Paste (Ctrl+V)')),
+                                  label: Text(tr('Tempel (Ctrl+V)')),
                                 ),
                                 FilledButton.icon(
                                   onPressed: images.length >= 9
@@ -3913,7 +3913,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
                                 Icons.picture_as_pdf_outlined,
                                 size: 16,
                               ),
-                              label: Text(tr('Preview PDF')),
+                              label: Text(tr('Pratinjau PDF')),
                             ),
                             OutlinedButton.icon(
                               onPressed: _saving ? null : () => _saveDoc(false),
@@ -4149,7 +4149,7 @@ Widget safeImageMemory(
 }
 
 
-// Putar foto 90Â° dan simpan sebagai byte PNG baru (lossless).
+// Putar foto 90° dan simpan sebagai byte PNG baru (lossless).
 Future<String> rotatePhotoHash(String hash, int degrees) async {
   final bytes = await ImageStorage.loadImage(hash);
   final decoded = img.decodeImage(bytes);
@@ -4618,7 +4618,7 @@ Future<Uint8List> buildPdf(
       ];
     }
 
-    // Landscape dan portrait â‰¤3 foto: semua berdampingan dalam satu baris.
+    // Landscape dan portrait =3 foto: semua berdampingan dalam satu baris.
     if (n <= 3) return [chunk];
     if (n == 4 && portraitCount > n / 2) {
       return [
@@ -4626,7 +4626,7 @@ Future<Uint8List> buildPdf(
         [chunk[2], chunk[3]],
       ];
     }
-    // 5 foto â†’ 3 + 2; lebih dari itu â†’ 3 foto per baris.
+    // 5 foto ? 3 + 2; lebih dari itu ? 3 foto per baris.
     final rows = <List<pw.MemoryImage>>[];
     for (var i = 0; i < n; i += 3) {
       rows.add(chunk.sublist(i, i + 3 > n ? n : i + 3));
@@ -5165,13 +5165,13 @@ class _PdfPageState extends State<PdfPage> {
         selected: 'Inspeksi Bulanan',
         onSelected: (value) => _navigateMacMenu(context, value),
         showSidebar: false,
-        title: tr('Preview PDF'),
+        title: tr('Pratinjau PDF'),
         actions: [
           IconButton(
             onPressed: () =>
                 printPdfBytes(context, _currentBytes, 'EVIDENCE INSPEKSI'),
             icon: const Icon(Icons.print, size: 18),
-            tooltip: tr('Print PDF'),
+            tooltip: tr('Cetak PDF'),
           ),
           IconButton(
             onPressed: () => sharePdfBytes(_currentBytes, 'EVIDENCE INSPEKSI'),
@@ -5268,7 +5268,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
     return MacScaffold(
       selected: 'Evidence SLA Bulanan',
       onSelected: (value) => _navigateMacMenu(context, value),
-      title: tr('Evidence SLA'),
+      title: tr('Bukti SLA'),
       subtitle: tr('Daftar Laporan'),
       actions: [
         OutlinedButton.icon(
@@ -5287,7 +5287,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
               }
               await store.saveAll();
               if (mounted) {
-                showAppSnack(context, tr('Import berhasil'));
+                showAppSnack(context, tr('Impor berhasil'));
                 setState(() {});
               }
             } catch (e) {
@@ -5389,7 +5389,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                     itemBuilder: (_, index) {
                       final ev = evidences[index];
                       final savedLabel =
-                          '${slaFullDate.format(ev.updatedAt)} Â· ${savedTime.format(ev.updatedAt)} WITA';
+                          '${slaFullDate.format(ev.updatedAt)} · ${savedTime.format(ev.updatedAt)} WITA';
                       final palette = _cardPalette(context);
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
@@ -5454,7 +5454,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                                     bytes: bytes,
                                   );
                                   if (result != null && mounted) {
-                                    showAppSnack(context, tr('Export berhasil'));
+                                    showAppSnack(context, tr('Ekspor berhasil'));
                                   }
                                 },
                                 icon: const Icon(
@@ -5637,7 +5637,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
     final finalized = await showDialog<bool?>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(tr('Simpan Evidence SLA')),
+        title: Text(tr('Simpan Bukti SLA')),
         content: Text(tr('Simpan laporan ini sebagai apa?')),
         actions: [
           TextButton(
@@ -5646,7 +5646,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tr('Draft')),
+            child: Text(tr('Draf')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -5766,7 +5766,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
               subtitle: Text(
                 p.noActivity
                     ? 'TIDAK ADA KEGIATAN'
-                    : '${p.fotos.length}/12 foto Â· sisa ${12 - p.fotos.length}',
+                    : '${p.fotos.length}/12 foto · sisa ${12 - p.fotos.length}',
               ),
               trailing: Checkbox(
                 value: p.noActivity,
@@ -5912,7 +5912,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                     ? null
                                     : () => _pickImages(index),
                                 icon: const Icon(Icons.add_a_photo, size: 16),
-                                label: Text(tr('Upload Foto')),
+                                label: Text(tr('Unggah Foto')),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -5922,7 +5922,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
                                     ? null
                                     : () => _pasteImage(index),
                                 icon: const Icon(Icons.content_paste, size: 16),
-                                label: Text(tr('Paste (Ctrl+V)')),
+                                label: Text(tr('Tempel (Ctrl+V)')),
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -6222,7 +6222,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
             autofocus: true,
             child: Scaffold(
               appBar: AppBar(
-            title: Text(tr('Evidence SLA')),
+            title: Text(tr('Bukti SLA')),
         actions: [
           ValueListenableBuilder<bool>(
             valueListenable: _dirty,
@@ -6241,7 +6241,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
           IconButton(
             icon: const Icon(Icons.picture_as_pdf),
             onPressed: _generatePdf,
-            tooltip: tr('Preview PDF'),
+            tooltip: tr('Pratinjau PDF'),
           ),
         ],
       ),
@@ -6496,8 +6496,8 @@ class _ZoomablePdfPreviewState extends State<_ZoomablePdfPreview> {
     return KeyEventResult.ignored;
   }
 
-  // focal == null â†’ zoom dari tengah kertas (tombol/slider).
-  // focal != null â†’ zoom dari titik kursor (wheel/pinch).
+  // focal == null ? zoom dari tengah kertas (tombol/slider).
+  // focal != null ? zoom dari titik kursor (wheel/pinch).
   void _applyScaleAt(double value, Offset? focal) {
     _showControls();
     final next = value.clamp(1.0, 5.0).toDouble();
@@ -6797,10 +6797,10 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
     }
 
     // Susun halaman:
-    // - Point berfoto â†’ halaman sendiri (6 foto/halaman, header diulang).
-    // - Point noActivity berurutan (bertetangga) â†’ tumpuk 1 halaman, header
+    // - Point berfoto ? halaman sendiri (6 foto/halaman, header diulang).
+    // - Point noActivity berurutan (bertetangga) ? tumpuk 1 halaman, header
     //   diskalakan agar muat, satu label TIDAK ADA KEGIATAN.
-    // - Point kosong tanpa centang â†’ 1 halaman sendiri, header normal, tanpa
+    // - Point kosong tanpa centang ? 1 halaman sendiri, header normal, tanpa
     //   label. Tidak pernah digabung dengan point lain.
     final pages = <List<_SlaPdfBlock>>[];
     var noActivityRun = <_SlaPdfBlock>[];
@@ -6821,10 +6821,10 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
           pages.add([_SlaPdfBlock(i, photos: photos.sublist(start, end))]);
         }
       } else if (points[i].noActivity) {
-        // noActivity bertetangga â†’ kumpulkan dalam satu run
+        // noActivity bertetangga ? kumpulkan dalam satu run
         noActivityRun.add(_SlaPdfBlock(i, noActivity: true));
       } else {
-        // Kosong tanpa centang â†’ halaman sendiri, putus run noActivity
+        // Kosong tanpa centang ? halaman sendiri, putus run noActivity
         flushNoActivityRun();
         pages.add([_SlaPdfBlock(i)]);
       }
@@ -6849,7 +6849,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       final blockCount = blocks.length;
 
       // Skala header untuk halaman noActivity agar muat 1 halaman.
-      // A4 tinggi 842 pt, margin 36Ã—2 = 72, sisa 770. Label butuh ~40 pt.
+      // A4 tinggi 842 pt, margin 36×2 = 72, sisa 770. Label butuh ~40 pt.
       // Tiap blok butuh 2 baris (POINT + LOKASI) + opsional judul di blok pertama.
       final totalLines = blockCount * 2 + (pageIndex == 0 ? 1 : 0);
       final availHeight = 770.0 - (isNoActivityPage ? 40 : 0);
@@ -6980,7 +6980,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       selected: 'Evidence SLA Bulanan',
       onSelected: (value) => _navigateMacMenu(context, value),
       showSidebar: false,
-      title: tr('Preview PDF Evidence SLA'),
+      title: tr('Pratinjau PDF Bukti SLA'),
       actions: [
         IconButton(
           onPressed: _pdfBytes == null
@@ -6991,7 +6991,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
                     'EVIDENCE SLA BULAN ${widget.data.bulanLabel.toUpperCase()}',
                   ),
           icon: const Icon(Icons.print, size: 18),
-          tooltip: tr('Print PDF'),
+          tooltip: tr('Cetak PDF'),
         ),
         IconButton(
           onPressed: _pdfBytes == null

@@ -103,7 +103,7 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                     color: colors.primary.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text(tr('soon'),
+                  child: Text(tr('segera'),
                     style: TextStyle(
                       color: colors.primary,
                       fontSize: 8,
@@ -220,7 +220,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (_expanded) _label(context, tr('Workspace')),
+                    if (_expanded) _label(context, tr('Ruang Kerja')),
                     _item(context, 'Beranda', Icons.home_outlined, false),
                     _item(context, 'Projects', Icons.folder_outlined, true),
                     _item(context, 'Tasks', Icons.checklist_outlined, true),
@@ -233,14 +233,14 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                     _item(context, 'Evidence SLA Bulanan',
                         Icons.photo_library_outlined, false),
                     const SizedBox(height: 6),
-                    if (_expanded) _label(context, tr('Intelligence')),
+                    if (_expanded) _label(context, tr('Kecerdasan')),
                     _item(context, 'Dynai AI', Icons.auto_awesome_outlined,
                         true),
                     const SizedBox(height: 6),
-                    if (_expanded) _label(context, tr('Editing')),
+                    if (_expanded) _label(context, tr('Pengeditan')),
                     _item(context, 'CapCut PRO', Icons.movie_outlined, true),
                     const SizedBox(height: 6),
-                    if (_expanded) _label(context, tr('System')),
+                    if (_expanded) _label(context, tr('Sistem')),
                     _item(context, 'Pengaturan Master',
                         Icons.settings_outlined, false),
                     _item(context, 'Verifikasi Dokumen',
@@ -369,7 +369,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
         items: [
           PopupMenuItem(
               value: 'New Inspection', child: Text(tr('Inspeksi baru'))),
-          PopupMenuItem(value: 'New SLA', child: Text(tr('Evidence SLA baru'))),
+          PopupMenuItem(value: 'New SLA', child: Text(tr('Bukti SLA baru'))),
         ],
       );
       if (value != null && context.mounted) widget.onSelected(value);
@@ -402,7 +402,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
       child: FilledButton.icon(
         onPressed: openMenu,
         icon: const Icon(Icons.add, size: 16),
-        label: Text(tr('New'), style: const TextStyle(fontSize: 12)),
+        label: Text(tr('Baru'), style: const TextStyle(fontSize: 12)),
       ),
     );
   }
@@ -538,7 +538,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
           width: 40,
           height: 40,
           child: IconButton(
-            tooltip: tr('Motion minimal'),
+            tooltip: tr('Gerakan Minimal'),
             onPressed: () =>
                 widget.onReducedMotionChanged?.call(!widget.reducedMotion),
             icon: Icon(
@@ -577,7 +577,7 @@ class _DynaiSidebarState extends State<DynaiSidebar> {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    tr('Motion minimal'),
+                    tr('Gerakan Minimal'),
                     style: TextStyle(fontSize: 11, color: colors.onSurface),
                   ),
                 ),

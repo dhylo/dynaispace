@@ -1,5 +1,5 @@
 // Copyright 2026 DynaiSpace. All rights reserved.
-// Installs dynaispace MSIX and adds required certificate if missing.
+// Memasang MSIX DynaiSpace dan menambah sertifikat bila belum ada.
 
 import 'dart:convert';
 import 'dart:io';
@@ -10,7 +10,7 @@ void main(List<String> args) async {
   const releaseName = 'v0.6.5-alpha';
   const cerName = 'dynaispace.cer';
 
-  // If launched with --elevated-cert <cerPath>, only install cert and exit.
+  // Bila dijalankan dengan --elevated-cert <cerPath>, hanya pasang sertifikat lalu keluar.
   if (args.length == 2 && args[0] == '--elevated-cert') {
     final cerFile = File(args[1]);
     if (!cerFile.existsSync()) exit(1);
@@ -24,11 +24,11 @@ void main(List<String> args) async {
 
   final tempDir = Directory.systemTemp.createTempSync('dynaispace-setup-');
   stdout.writeln('DynaiSpace Installer');
-  stdout.write('Checking GitHub release... ');
+  stdout.write('Memeriksa rilis GitHub... ');
 
   final release = await _getLatestRelease(repo, releaseName);
   if (release == null) {
-    stderr.writeln('Failed to fetch release info.');
+    stderr.writeln('Gagal mengambil info rilis.');
     tempDir.deleteSync(recursive: true);
     exit(1);
   }
@@ -36,48 +36,48 @@ void main(List<String> args) async {
   final assets = release['assets'] as List;
   final msixAsset = assets.firstWhere(
     (a) => (a as Map)['name'].toString().endsWith('.msix'),
-    orElse: () => throw Exception('MSIX asset not found'),
+    orElse: () => throw Exception('Aset MSIX tidak ditemukan'),
   );
   final cerAsset = assets.firstWhere(
     (a) => (a as Map)['name'].toString() == cerName,
-    orElse: () => throw Exception('CER asset not found'),
+    orElse: () => throw Exception('Aset CER tidak ditemukan'),
   );
 
   stdout.writeln('OK');
-  stdout.write('Downloading ${msixAsset['name']}... ');
+  stdout.write('Mengunduh ${msixAsset['name']}... ');
 
   final msixPath = await _download(tempDir, msixAsset);
   stdout.writeln('${msixPath.lengthSync()} bytes');
 
-  stdout.write('Downloading ${cerAsset['name']}... ');
+  stdout.write('Mengunduh ${cerAsset['name']}... ');
 
   final cerPath = await _download(tempDir, cerAsset);
   stdout.writeln('${cerPath.lengthSync()} bytes');
 
-  // Copy .cer to a shared, admin-accessible location before elevation.
-  // %TEMP% differs between the invoking user and the UAC admin account.
+  // Salin .cer ke lokasi bersama yang bisa diakses admin sebelum elevasi.
+  // %TEMP% berbeda antara pengguna biasa dan akun admin UAC.
   final sharedCerPath = File('${Platform.environment['WINDIR']}\\Temp\\dynaispace-setup.cer');
   await cerPath.copy(sharedCerPath.path);
 
-  stdout.write('Checking certificate... ');
+  stdout.write('Memeriksa sertifikat... ');
 
   final certInstalled = await _checkCertificate(certThumbprint);
   if (!certInstalled) {
-    stdout.writeln('MISSING');
-    stdout.writeln('Certificate required for sideloading. Installing...');
+    stdout.writeln('TIDAK ADA');
+    stdout.writeln('Sertifikat diperlukan untuk sideload. Memasang...');
 
     if (await _installCertificate(Platform.resolvedExecutable, sharedCerPath.path)) {
-      // Re-verify after installation
+      // Verifikasi ulang setelah pemasangan
       if (await _checkCertificate(certThumbprint)) {
-        stdout.writeln('Certificate installed successfully.');
+        stdout.writeln('Sertifikat berhasil dipasang.');
       } else {
-        stderr.writeln('Certificate installed but thumbprint mismatch.');
+        stderr.writeln('Sertifikat terpasang tetapi thumbprint tidak cocok.');
         sharedCerPath.deleteSync();
         tempDir.deleteSync(recursive: true);
         exit(1);
       }
     } else {
-      stderr.writeln('Certificate installation failed.');
+      stderr.writeln('Gagal memasang sertifikat.');
       sharedCerPath.deleteSync();
       tempDir.deleteSync(recursive: true);
       exit(1);
@@ -88,18 +88,18 @@ void main(List<String> args) async {
     sharedCerPath.deleteSync();
   }
 
-  stdout.write('Installing ${msixPath.path.split('\\').last}... ');
+  stdout.write('Memasang ${msixPath.path.split('\\').last}... ');
 
   if (await _installMsix(msixPath)) {
-    stdout.writeln('SUCCESS');
+    stdout.writeln('BERHASIL');
   } else {
-    stderr.writeln('Installation failed.');
+    stderr.writeln('Pemasangan gagal.');
     tempDir.deleteSync(recursive: true);
     exit(1);
   }
 
   tempDir.deleteSync(recursive: true);
-  stdout.writeln('DynaiSpace installed successfully.');
+  stdout.writeln('DynaiSpace berhasil dipasang.');
 }
 
 Future<Map<String, dynamic>?> _getLatestRelease(
@@ -133,7 +133,7 @@ Future<File> _download(Directory dir, Map<String, dynamic> asset) async {
 
   final response = await request.close();
   if (response.statusCode != 200) {
-    throw Exception('Download failed: ${response.statusCode}');
+    throw Exception('Unduh gagal: ${response.statusCode}');
   }
 
   final bytes = <int>[];
@@ -164,8 +164,8 @@ Future<bool> _checkCertificate(String thumbprint) async {
 }
 
 Future<bool> _installCertificate(String exePath, String cerPath) async {
-  // Re-launch self as elevated with --elevated-cert flag.
-  // Parent waits for child to finish before continuing.
+  // Jalankan ulang sendiri dengan elevasi memakai flag --elevated-cert.
+  // Proses induk menunggu proses anak selesai sebelum lanjut.
   final escapedExe = exePath.replaceAll('"', '\"\"');
   final escapedCer = cerPath.replaceAll('"', '\"\"');
   final psCmd = '\$p = Start-Process -FilePath "' + escapedExe + '" -ArgumentList @("--elevated-cert", "' + escapedCer + '") -Verb RunAs -Wait -PassThru; \$p.ExitCode';
@@ -173,7 +173,7 @@ Future<bool> _installCertificate(String exePath, String cerPath) async {
     'powershell',
     ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', psCmd],
   );
-  // ExitCode from the elevated child process
+  // Kode keluar dari proses anak yang dielevasi
   final out = proc.stdout.toString().trim();
   return out == '0';
 }
@@ -197,7 +197,7 @@ Add-AppxPackage -Path "$path" -ForceApplicationShutdown
 
     if (exit != 0) {
       if (stdout.contains('0x800B0109') || stderr.contains('0x800B0109')) {
-        print('Certificate not trusted. Please install dynaispace.cer first.');
+        print('Sertifikat tidak dipercaya. Pasang dynaispace.cer terlebih dahulu.');
       }
       return false;
     }
