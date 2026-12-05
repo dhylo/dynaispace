@@ -9,8 +9,14 @@
 
 ## Build
 - MSIX: `flutter pub run msix:create --release`
+- APK: `flutter build apk --release`
 - Uninstaller: `dart compile exe installer/uninstall.dart -o dynaispace-uninstall.exe`
 - Build ulang artifact setelah perubahan kode — jangan upload MSIX lama.
+
+## Release
+- **Repo release yang dipakai updater: `dhylo/dynaispace-release`** (hardcoded di `lib/update_service.dart` dan `lib/ui/dynai_sidebar.dart`). `dhylo/dynaispace` adalah repo source — release di sana tidak terlihat aplikasi.
+- Konvensi aset: `dynaispace-<versi>.msix`, `dynaispace-<versi>.apk`, plus `dynaispace.cer` dan `dynaispace-uninstall.exe`.
+- Android `versionCode` berasal dari `+<n>` di `pubspec.yaml`. Tiap rilis harus naik (0.6.4 = 1, 0.6.5 = 2), kalau tidak update APK gagal.
 
 ## Dokumen terkait
 - `docs/AGENTS.md` — detail stack, posisi TTD, layout, konvensi commit.
