@@ -5,22 +5,23 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 ## Status terkini (2026-12-05)
 
 - Branch: `work/dynaispace`
-- HEAD: selalu cek `git log -1 --oneline`. Commit kode terakhir: `616bdb2` — build: bump to v0.6.6-alpha and fix UTF-8 encoding
-- Tag source repo: `v0.6.5-alpha` = `1c71ca7`, `v0.6.6-alpha` = `616bdb2`
-- Versi: `0.6.6-alpha+3` (Android `versionCode 3`), `msix_version: 0.6.6.1`
-- Artifact (sudah rebuild setelah localization + perbaikan UTF-8):
-  - `build\windows\x64\runner\Release\dynaispace.msix` → `build\release-assets\dynaispace-0.6.6.msix`
-  - `build\app\outputs\flutter-apk\app-release.apk` → `build\release-assets\dynaispace-0.6.6.apk`
+- HEAD: selalu cek `git log -1 --oneline`. Commit kode terakhir: `ca84baf` — fix: show install status/errors in dialog and log update steps
+- Tag source repo: `v0.6.5-alpha`, `v0.6.6-alpha`, `v0.6.7-alpha` (terbaru)
+- Versi: `0.6.7-alpha+4` (Android `versionCode 4`), `msix_version: 0.6.7.1`
+- Artifact (rebuild terbaru):
+  - `build\windows\x64\runner\Release\dynaispace.msix` → `build\release-assets\dynaispace-0.6.7.msix`
+  - `build\app\outputs\flutter-apk\app-release.apk` → `build\release-assets\dynaispace-0.6.7.apk`
   - `dynaispace-uninstall.exe`, `dynaispace.cer`
-- **Release aktif (yang dibaca updater)**: https://github.com/dhylo/dynaispace-release/releases/tag/v0.6.6-alpha
-  - Aset: `dynaispace-0.6.6.msix`, `dynaispace-0.6.6.apk`, `dynaispace.cer`, `dynaispace-uninstall.exe` — semua `state: uploaded`
-- Release `v0.6.5-alpha` masih ada sebagai riwayat; release salah di repo source sudah dihapus.
+- **Release aktif (yang dibaca updater)**: https://github.com/dhylo/dynaispace-release/releases/tag/v0.6.7-alpha
+  - Aset: `dynaispace-0.6.7.msix`, `dynaispace-0.6.7.apk`, `dynaispace.cer`, `dynaispace-uninstall.exe` — semua `state: uploaded`
+- Riwayat: `v0.6.5-alpha`, `v0.6.6-alpha` masih ada.
 
 ## Langkah berikutnya
 
-- Uji nyata (GUI, butuh user): buka app 0.6.4.0 → cek update → harus muncul `v0.6.6-alpha` → Install → konfirmasi UAC.
-- Uji uninstall: cert `083ef188...` harus hilang dari `TrustedPeople`.
-- Android: uji update di device (permission "Install unknown apps"), `versionCode` 3 > 2.
+- Uji nyata: pasang manual MSIX `v0.6.7-alpha` di laptop uji → buka menu **Cek Update** → tombol `Pasang ulang` dan `Copot` harus tampil walau tidak ada versi lebih baru.
+- Tekan `Pasang ulang` → lihat status progres di dialog; kalau gagal, baca `%TEMP%\dynaispace-update.log`.
+- Tekan `Copot` → konfirmasi UAC → cek sertifikat `083ef188...` hilang dari `TrustedPeople`.
+- Android: uji update di device (permission "Install unknown apps"), `versionCode` 4 > 3.
 
 ## Log
 
@@ -54,3 +55,9 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 - Bump versi ke `0.6.6-alpha+3` / `msix_version 0.6.6.1` (commit `616bdb2`); tag `v0.6.6-alpha` di-push ke repo source.
 - **Perbaikan UTF-8**: script replacement PowerShell mengubah karakter non-ASCII di `lib/main.dart` menjadi byte cp1252 (`·` → `0xB7`), menyebabkan peringatan build. Dikonversi balik ke UTF-8 via Python; semua file teks terverifikasi UTF-8 valid. Build ulang APK (versionCode 3) + MSIX tanpa warning UTF-8.
 - Release `v0.6.6-alpha` dibuat di `dhylo/dynaispace-release` dengan 4 aset; endpoint API mengonfirmasi sebagai rilis terbaru.
+
+### 2026-12-07
+- Laporan uji nyata: di laptop lain dengan MSIX `v0.6.5`, tombol Install/Uninstall normal tapi **tidak ada reaksi**; hanya `Nanti` bekerja. Tombol di build 0.6.5 memang punya `onPressed` dan manifest sudah `runFullTrust` → diduga aksi async gagal tanpa pesan (SnackBar tertutup modal / error ditelan).
+- Perbaikan: status & error ditampilkan **di dalam dialog**, jejak proses ditulis ke `%TEMP%\dynaispace-update.log`, `onError` diteruskan dari fungsi unduh, dan uninstall selalu melaporkan hasil.
+- Tombol `Pasang ulang`/`Copot` kini tampil juga saat **Cek Update manual** walau tidak ada versi lebih baru (`notes.isEmpty && !force` tidak langsung return).
+- Bump ke `0.6.7-alpha+4` / MSIX `0.6.7.1` (commit `ca84baf`), tag `v0.6.7-alpha` di-push, release dibuat dengan 4 aset.
