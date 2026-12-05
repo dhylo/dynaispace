@@ -781,7 +781,7 @@ class _HomePageState extends State<HomePage> {
         selected: 'Beranda',
         onSelected: (value) => _navigateMacMenu(context, value),
         title: tr('Beranda'),
-        subtitle: tr('DynaiSpace · Everything works better together.'),
+        subtitle: tr('DynaiSpace Â· Everything works better together.'),
         child: _HomeWorkspace(
           greeting: _greeting(),
           recent: recent,
@@ -923,7 +923,7 @@ class _HomeWorkspace extends StatelessWidget {
                             ),
                             icon: const Icon(Icons.auto_awesome_outlined,
                                 size: 17),
-                            label: Text(tr('Tanya Dynai AI · segera hadir')),
+                            label: Text(tr('Tanya Dynai AI Â· segera hadir')),
                           ),
                         ],
                       ),
@@ -1033,7 +1033,7 @@ class _RecentTile extends StatelessWidget {
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
-            '${item.subtitle} · ${slaFullDate.format(item.updatedAt)} · ${savedTime.format(item.updatedAt)} WITA',
+            '${item.subtitle} Â· ${slaFullDate.format(item.updatedAt)} Â· ${savedTime.format(item.updatedAt)} WITA',
             style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
           ),
           trailing: const Icon(Icons.chevron_right, size: 18),
@@ -2793,7 +2793,7 @@ class _InspectionListPageState extends State<InspectionListPage> {
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Text(
-                                '$locationName • ${dates.format(item.date)} • ${item.findings.length} temuan • ${savedTime.format(item.updatedAt)} WITA',
+                                '$locationName â€¢ ${dates.format(item.date)} â€¢ ${item.findings.length} temuan â€¢ ${savedTime.format(item.updatedAt)} WITA',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -2992,7 +2992,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
         onSelected: _handleNavigation,
         showSidebar: false,
         title: tr('Inspeksi Bulanan'),
-        subtitle: tr('Halaman 1 · Data & Temuan'),
+        subtitle: tr('Halaman 1 Â· Data & Temuan'),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Center(
@@ -3055,7 +3055,7 @@ class _InspectionFormPageState extends State<InspectionFormPage> {
                                             if (u == null) {
                                               return 'Unit tidak ditemukan';
                                             }
-                                            return '${u.name} — ${store.locationNameFor(u)}';
+                                            return '${u.name} â€” ${store.locationNameFor(u)}';
                                           })(),
                                     style: const TextStyle(fontSize: 14),
                                     overflow: TextOverflow.ellipsis,
@@ -3680,7 +3680,7 @@ class _DocumentationPageState extends State<DocumentationPage> {
             onSelected: _handleNavigation,
             showSidebar: false,
             title: tr('Dokumentasi'),
-            subtitle: tr('Halaman 2 · Evidence'),
+            subtitle: tr('Halaman 2 Â· Evidence'),
             body: DropTarget(
               onDragEntered: (detail) => setState(() => _isDragging = true),
               onDragExited: (detail) => setState(() => _isDragging = false),
@@ -4149,7 +4149,7 @@ Widget safeImageMemory(
 }
 
 
-// Putar foto 90° dan simpan sebagai byte PNG baru (lossless).
+// Putar foto 90Â° dan simpan sebagai byte PNG baru (lossless).
 Future<String> rotatePhotoHash(String hash, int degrees) async {
   final bytes = await ImageStorage.loadImage(hash);
   final decoded = img.decodeImage(bytes);
@@ -5389,7 +5389,7 @@ class _SlaEvidenceListPageState extends State<SlaEvidenceListPage> {
                     itemBuilder: (_, index) {
                       final ev = evidences[index];
                       final savedLabel =
-                          '${slaFullDate.format(ev.updatedAt)} · ${savedTime.format(ev.updatedAt)} WITA';
+                          '${slaFullDate.format(ev.updatedAt)} Â· ${savedTime.format(ev.updatedAt)} WITA';
                       final palette = _cardPalette(context);
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
@@ -5766,7 +5766,7 @@ class _SlaEvidenceFormPageState extends State<SlaEvidenceFormPage> {
               subtitle: Text(
                 p.noActivity
                     ? 'TIDAK ADA KEGIATAN'
-                    : '${p.fotos.length}/12 foto · sisa ${12 - p.fotos.length}',
+                    : '${p.fotos.length}/12 foto Â· sisa ${12 - p.fotos.length}',
               ),
               trailing: Checkbox(
                 value: p.noActivity,
@@ -6849,7 +6849,7 @@ class _SlaPdfPageState extends State<SlaPdfPage> {
       final blockCount = blocks.length;
 
       // Skala header untuk halaman noActivity agar muat 1 halaman.
-      // A4 tinggi 842 pt, margin 36×2 = 72, sisa 770. Label butuh ~40 pt.
+      // A4 tinggi 842 pt, margin 36Ã—2 = 72, sisa 770. Label butuh ~40 pt.
       // Tiap blok butuh 2 baris (POINT + LOKASI) + opsional judul di blok pertama.
       final totalLines = blockCount * 2 + (pageIndex == 0 ? 1 : 0);
       final availHeight = 770.0 - (isNoActivityPage ? 40 : 0);
