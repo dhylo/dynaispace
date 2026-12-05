@@ -14,7 +14,7 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
   - `dynaispace-uninstall.exe`, `dynaispace.cer`
 - **Release aktif (yang dibaca updater)**: https://github.com/dhylo/dynaispace-release/releases/tag/v0.6.5-alpha
   - Aset: `dynaispace-0.6.5.msix`, `dynaispace-0.6.5.apk`, `dynaispace.cer`, `dynaispace-uninstall.exe` — semua `state: uploaded`
-- Release di `dhylo/dynaispace` (repo source) juga ada, tapi **tidak dibaca aplikasi** — sisa percobaan awal.
+- Release salah di `dhylo/dynaispace` (repo source) **sudah dihapus**; tag `v0.6.5-alpha` di repo source dibiarkan. Hanya repo `dynaispace-release` yang punya release.
 
 ## Langkah berikutnya
 
@@ -44,3 +44,4 @@ Sumber kebenaran untuk state terkini. Update di akhir setiap pekerjaan, lalu com
 - **Temuan kritis**: updater hardcoded ke repo `dhylo/dynaispace-release`, bukan `dhylo/dynaispace` → release pertama salah repo.
 - Cek APK lama `versionCode=1`; bump pubspec ke `+2` (commit `504f278`). Build ulang APK (73,3 MB) + MSIX.
 - Release `v0.6.5-alpha` dibuat di `dhylo/dynaispace-release` dengan 4 aset; endpoint release API terkonfirmasi menampilkan versi terbaru.
+- Release duplikat di repo source `dhylo/dynaispace` dihapus (`gh release delete --yes`); release repo utuh dengan 4 aset.
